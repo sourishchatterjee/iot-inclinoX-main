@@ -390,8 +390,153 @@ function buildNormalizedFeature(idx, fileName, geometry, props = {}) {
   };
 }
 
-export function parseGeoJsonFile(text, fileName = 'imported.geojson') {
+export function isValidLngLat(lng, lat) {
+  return (
+    typeof lng === 'number' &&
+    typeof lat === 'number' &&
+    Number.isFinite(lng) &&
+    Number.isFinite(lat) &&
+    lng >= -180 &&
+    lng <= 180 &&
+    lat >= -90 &&
+    lat <= 90
+  );
+}
+
+function webMercatorToLngLat(x, y) {
+  const MAX_EXTENT = 20037508.342789244;
+  const lng = (x / MAX_EXTENT) * 180;
+  const lat = (Math.atan(Math.exp((y / MAX_EXTENT) * Math.PI)) * 360) / Math.PI - 90;
+  return [lng, lat];
+}
+
+function utmToLngLat(easting, northing, zone, isNorth = true) {
+  const z = Number(zone);
+  if (!Number.isInteger(z) || z < 1 || z > 60) return [NaN, NaN];
+
+  const a = 6378137.0;
+  const f = 1 / 298.257223563;
+  const e2 = f * (2 - f);
+  const ePrime2 = e2 / (1 - e2);
+  const k0 = 0.9996;
+
+  const x = easting - 500000.0;
+  const y = isNorth ? northing : northing - 10000000.0;
+  const lon0 = ((z - 1) * 6 - 180 + 3) * (Math.PI / 180);
+
+  const M = y / k0;
+  const e4 = e2 * e2;
+  const e6 = e4 * e2;
+  const mu = M / (a * (1 - e2 / 4 - (3 * e4) / 64 - (5 * e6) / 256));
+
+  const sqrtOneMinusE2 = Math.sqrt(1 - e2);
+  const e1 = (1 - sqrtOneMinusE2) / (1 + sqrtOneMinusE2);
+  const e1_2 = e1 * e1;
+  const e1_3 = e1_2 * e1;
+  const e1_4 = e1_2 * e1_2;
+
+  const phi1 =
+    mu +
+    ((3 * e1) / 2 - (27 * e1_3) / 32) * Math.sin(2 * mu) +
+    ((21 * e1_2) / 16 - (55 * e1_4) / 32) * Math.sin(4 * mu) +
+    ((151 * e1_3) / 96) * Math.sin(6 * mu) +
+    ((1097 * e1_4) / 512) * Math.sin(8 * mu);
+
+  const sinPhi1 = Math.sin(phi1);
+  const cosPhi1 = Math.cos(phi1);
+  const tanPhi1 = Math.tan(phi1);
+
+  const denom = Math.sqrt(1 - e2 * sinPhi1 * sinPhi1);
+  const N1 = a / denom;
+  const T1 = tanPhi1 * tanPhi1;
+  const C1 = ePrime2 * cosPhi1 * cosPhi1;
+  const R1 = (a * (1 - e2)) / (denom * denom * denom);
+  const D = x / (N1 * k0);
+
+  const D2 = D * D;
+  const D3 = D2 * D;
+  const D4 = D2 * D2;
+  const D5 = D4 * D;
+  const D6 = D4 * D2;
+
+  const latRad =
+    phi1 -
+    ((N1 * tanPhi1) / R1) *
+      (D2 / 2 -
+        ((5 + 3 * T1 + 10 * C1 - 4 * C1 * C1 - 9 * ePrime2) * D4) / 24 +
+        ((61 + 90 * T1 + 298 * C1 + 45 * T1 * T1 - 252 * ePrime2 - 3 * C1 * C1) * D6) / 720);
+
+  const lngRad =
+    lon0 +
+    (D -
+      ((1 + 2 * T1 + C1) * D3) / 6 +
+      ((5 - 2 * C1 + 28 * T1 - 3 * C1 * C1 + 8 * ePrime2 + 24 * T1 * T1) * D5) / 120) /
+      cosPhi1;
+
+  return [(lngRad * 180) / Math.PI, (latRad * 180) / Math.PI];
+}
+
+export function detectGeoJsonProjection(raw, options = {}) {
+  const overrideZone = Number(options?.utmZone);
+  if (Number.isInteger(overrideZone) && overrideZone >= 1 && overrideZone <= 60) {
+    const isNorth = String(options?.hemisphere || 'N').toUpperCase() !== 'S';
+    return { type: 'utm', zone: overrideZone, isNorth, label: `EPSG:${isNorth ? 32600 + overrideZone : 32700 + overrideZone}` };
+  }
+
+  const name = String(raw?.crs?.properties?.name || '').toLowerCase();
+  if (!name) return { type: 'wgs84', label: 'EPSG:4326' };
+
+  if (name.includes('3857') || name.includes('900913') || name.includes('pseudo-mercator')) {
+    return { type: 'mercator', label: 'EPSG:3857' };
+  }
+
+  const epsgMatch = name.match(/epsg[:/]{1,2}(\d{4,5})/);
+  if (epsgMatch) {
+    const code = Number(epsgMatch[1]);
+    if (code >= 32601 && code <= 32660) {
+      return { type: 'utm', zone: code - 32600, isNorth: true, label: `EPSG:${code}` };
+    }
+    if (code >= 32701 && code <= 32760) {
+      return { type: 'utm', zone: code - 32700, isNorth: false, label: `EPSG:${code}` };
+    }
+  }
+
+  const utmTextMatch = name.match(/utm[\s_-]*zone[\s_-]*(\d{1,2})\s*([ns])/i);
+  if (utmTextMatch) {
+    const zone = Number(utmTextMatch[1]);
+    const isNorth = utmTextMatch[2].toUpperCase() !== 'S';
+    if (zone >= 1 && zone <= 60) {
+      return { type: 'utm', zone, isNorth, label: `UTM ${zone}${isNorth ? 'N' : 'S'}` };
+    }
+  }
+
+  return { type: 'wgs84', label: 'EPSG:4326' };
+}
+
+export function looksLikeUtmCoord(x, y) {
+  return Number.isFinite(x) && Number.isFinite(y) && x >= 100000 && x <= 900000 && y >= 0 && y <= 10000000;
+}
+
+export function normalizeCoordPair(coord, projection) {
+  if (!Array.isArray(coord) || coord.length < 2) return null;
+  let lng = Number(coord[0]);
+  let lat = Number(coord[1]);
+  if (!Number.isFinite(lng) || !Number.isFinite(lat)) return null;
+  if (projection?.type === 'mercator') {
+    [lng, lat] = webMercatorToLngLat(lng, lat);
+  } else if (projection?.type === 'utm') {
+    [lng, lat] = utmToLngLat(lng, lat, projection.zone, projection.isNorth);
+  }
+  if (!isValidLngLat(lng, lat)) return null;
+  if (coord.length >= 3 && coord[2] !== null && coord[2] !== undefined && Number.isFinite(Number(coord[2]))) {
+    return [lng, lat, Number(coord[2])];
+  }
+  return [lng, lat];
+}
+
+export function parseGeoJsonFile(text, fileName = 'imported.geojson', options = {}) {
   const raw = JSON.parse(text);
+  const projection = detectGeoJsonProjection(raw, options);
   const rawFeatures =
     raw.type === 'FeatureCollection'
       ? raw.features || []
@@ -404,6 +549,15 @@ export function parseGeoJsonFile(text, fileName = 'imported.geojson') {
   const features = [];
   const stats = { points: 0, lines: 0, polygons: 0, folders: [] };
   let idx = 0;
+  let skippedInvalid = 0;
+  let sampleInvalid = null;
+
+  const recordInvalid = (coord) => {
+    skippedInvalid += 1;
+    if (!sampleInvalid && Array.isArray(coord) && coord.length >= 2) {
+      sampleInvalid = [coord[0], coord[1]];
+    }
+  };
 
   const pushGeom = (geom, rawProps) => {
     if (!geom) return;
@@ -427,14 +581,40 @@ export function parseGeoJsonFile(text, fileName = 'imported.geojson') {
       return;
     }
 
-    idx += 1;
-    if (geom.type === 'Point') stats.points += 1;
-    else if (geom.type === 'LineString') stats.lines += 1;
-    else if (geom.type === 'Polygon') stats.polygons += 1;
-    else return;
+    let normalizedGeom = null;
+    if (geom.type === 'Point') {
+      const pt = normalizeCoordPair(geom.coordinates, projection);
+      if (!pt) {
+        recordInvalid(geom.coordinates);
+        return;
+      }
+      normalizedGeom = { type: 'Point', coordinates: pt };
+      stats.points += 1;
+    } else if (geom.type === 'LineString' && Array.isArray(geom.coordinates)) {
+      const line = geom.coordinates.map(c => normalizeCoordPair(c, projection)).filter(Boolean);
+      if (line.length < 2) {
+        recordInvalid(geom.coordinates[0]);
+        return;
+      }
+      normalizedGeom = { type: 'LineString', coordinates: line };
+      stats.lines += 1;
+    } else if (geom.type === 'Polygon' && Array.isArray(geom.coordinates)) {
+      const rings = geom.coordinates
+        .map(ring => (Array.isArray(ring) ? ring.map(c => normalizeCoordPair(c, projection)).filter(Boolean) : []))
+        .filter(ring => ring.length >= 3);
+      if (!rings.length) {
+        recordInvalid(geom.coordinates?.[0]?.[0]);
+        return;
+      }
+      normalizedGeom = { type: 'Polygon', coordinates: rings };
+      stats.polygons += 1;
+    } else {
+      return;
+    }
 
+    idx += 1;
     features.push(
-      buildNormalizedFeature(idx, fileName, geom, {
+      buildNormalizedFeature(idx, fileName, normalizedGeom, {
         name,
         description: desc,
         folder: p.folder || 'GeoJSON',
@@ -450,10 +630,36 @@ export function parseGeoJsonFile(text, fileName = 'imported.geojson') {
 
   rawFeatures.forEach(f => pushGeom(f.geometry, f.properties));
 
+  if (!features.length && skippedInvalid > 0) {
+    const sampleX = Number(sampleInvalid?.[0]);
+    const sampleY = Number(sampleInvalid?.[1]);
+    const looksSwapped =
+      Number.isFinite(sampleX) &&
+      Number.isFinite(sampleY) &&
+      Math.abs(sampleX) <= 90 &&
+      Math.abs(sampleY) > 90 &&
+      Math.abs(sampleY) <= 180;
+    const isUtm = projection.type === 'wgs84' && looksLikeUtmCoord(sampleX, sampleY);
+    const sampleText = sampleInvalid ? ` (sample: [${sampleInvalid[0]}, ${sampleInvalid[1]}])` : '';
+    const err = new Error(
+      isUtm
+        ? `UTM coordinates detected${sampleText} without CRS metadata. Select the UTM zone and hemisphere below to convert to WGS84.`
+        : looksSwapped
+        ? `Invalid GeoJSON coordinates${sampleText}: values appear to be [lat, lng] instead of GeoJSON's required [lng, lat].`
+        : `No valid WGS84 (EPSG:4326) coordinates found in GeoJSON${sampleText}. Expected [lng, lat] with lat between -90 and 90 and lng between -180 and 180.`
+    );
+    if (isUtm) {
+      err.code = 'UTM_ZONE_REQUIRED';
+      err.sample = sampleInvalid;
+    }
+    throw err;
+  }
+
   return {
     fileName,
     format: 'GeoJSON',
     documentName: raw.name || fileName,
+    sourceCrs: projection.type !== 'wgs84' ? projection.label : undefined,
     featureCollection: { type: 'FeatureCollection', features },
     stats: { total: features.length, ...stats },
   };
@@ -822,10 +1028,10 @@ export function parseTleFile(text, fileName = 'satellites.tle') {
   };
 }
 
-export function parseSpatialFile(text, fileName = 'map-data.kml') {
+export function parseSpatialFile(text, fileName = 'map-data.kml', options = {}) {
   const lower = String(fileName).toLowerCase();
   if (lower.endsWith('.geojson') || lower.endsWith('.json')) {
-    return parseGeoJsonFile(text, fileName);
+    return parseGeoJsonFile(text, fileName, options);
   }
   if (lower.endsWith('.gpx')) {
     return parseGpxFile(text, fileName);
@@ -843,7 +1049,7 @@ export function parseSpatialFile(text, fileName = 'map-data.kml') {
 export function getBoundsCoordsFromFeatures(features = []) {
   const coords = [];
   const push = (c) => {
-    if (Array.isArray(c) && typeof c[0] === 'number' && typeof c[1] === 'number') {
+    if (Array.isArray(c) && isValidLngLat(c[0], c[1])) {
       coords.push([c[0], c[1]]);
     }
   };

@@ -185,15 +185,19 @@ function GisUploadPanel({
     const insarInputRef = useRef(null);
     const [dragOver, setDragOver] = useState(false);
     const [uploadErr, setUploadErr] = useState('');
+    const [pendingUtmFile, setPendingUtmFile] = useState(null); // { text, fileName, sample }
+    const [utmZone, setUtmZone] = useState('43');
+    const [utmHemisphere, setUtmHemisphere] = useState('N');
 
-    const handleParseText = (text, fileName) => {
+    const handleParseText = (text, fileName, options = {}) => {
         setUploadErr('');
         try {
-            const parsed = parseSpatialFile(text, fileName);
+            const parsed = parseSpatialFile(text, fileName, options);
             if (!parsed.stats?.total) {
                 setUploadErr(`No plottable coordinates found in "${fileName}".`);
                 return;
             }
+            setPendingUtmFile(null);
             const layer = {
                 id: `gis-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
                 visible: true,
@@ -201,18 +205,37 @@ function GisUploadPanel({
             };
             onAddLayer?.(layer);
         } catch (err) {
+            if (err?.code === 'UTM_ZONE_REQUIRED') {
+                setPendingUtmFile({ text, fileName, sample: err.sample, mode: 'gis' });
+            } else {
+                setPendingUtmFile(null);
+            }
             setUploadErr(err?.message || 'Unsupported or invalid map file.');
         }
     };
 
-    const handleParseInsarText = (text, fileName) => {
+    const handleConvertPendingUtm = () => {
+        if (!pendingUtmFile) return;
+        const opts = {
+            utmZone: Number(utmZone),
+            hemisphere: utmHemisphere,
+        };
+        if (pendingUtmFile.mode === 'insar') {
+            handleParseInsarText(pendingUtmFile.text, pendingUtmFile.fileName, opts);
+        } else {
+            handleParseText(pendingUtmFile.text, pendingUtmFile.fileName, opts);
+        }
+    };
+
+    const handleParseInsarText = (text, fileName, options = {}) => {
         setUploadErr('');
         try {
-            const pts = parseInsarFile(text, fileName);
+            const pts = parseInsarFile(text, fileName, options);
             if (!pts.length) {
                 setUploadErr(`No InSAR lat/lng points found in "${fileName}".`);
                 return;
             }
+            setPendingUtmFile(null);
             const insarLayer = {
                 id: `insar-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
                 fileName,
@@ -221,6 +244,11 @@ function GisUploadPanel({
             };
             onAddInsarLayer?.(insarLayer);
         } catch (err) {
+            if (err?.code === 'UTM_ZONE_REQUIRED') {
+                setPendingUtmFile({ text, fileName, sample: err.sample, mode: 'insar' });
+            } else {
+                setPendingUtmFile(null);
+            }
             setUploadErr(err?.message || 'Unsupported or invalid InSAR file.');
         }
     };
@@ -254,7 +282,7 @@ function GisUploadPanel({
             <div className="grid grid-cols-2 border-b border-slate-200 bg-white text-[11px] font-semibold">
                 <button
                     type="button"
-                    onClick={() => { setTab('gis'); setUploadErr(''); }}
+                    onClick={() => { setTab('gis'); setUploadErr(''); setPendingUtmFile(null); }}
                     className={`py-1.5 px-2 cursor-pointer border-b-2 transition-colors ${tab === 'gis'
                         ? 'border-slate-900 text-slate-900 bg-white'
                         : 'border-transparent text-slate-500 hover:text-slate-800 bg-slate-50/50'
@@ -264,7 +292,7 @@ function GisUploadPanel({
                 </button>
                 <button
                     type="button"
-                    onClick={() => { setTab('insar'); setUploadErr(''); }}
+                    onClick={() => { setTab('insar'); setUploadErr(''); setPendingUtmFile(null); }}
                     className={`py-1.5 px-2 cursor-pointer border-b-2 transition-colors flex items-center justify-center gap-1.5 ${tab === 'insar'
                         ? 'border-slate-900 text-slate-900 bg-white'
                         : 'border-transparent text-slate-500 hover:text-slate-800 bg-slate-50/50'
@@ -325,8 +353,49 @@ function GisUploadPanel({
                     </button>
 
                     {uploadErr && (
-                        <div className="text-[10px] text-red-600 bg-red-50 border border-red-200 rounded-md px-2 py-1">
-                            {uploadErr}
+                        <div className="text-[10px] text-red-600 bg-red-50 border border-red-200 rounded-md px-2 py-1 space-y-1.5">
+                            <div>{uploadErr}</div>
+                            {pendingUtmFile && (
+                                <div className="pt-1 border-t border-red-200/80 space-y-1.5 text-slate-700">
+                                    <div className="flex items-center gap-1.5">
+                                        <select
+                                            value={utmZone}
+                                            onChange={(e) => setUtmZone(e.target.value)}
+                                            aria-label="UTM Zone"
+                                            className="flex-1 px-1.5 py-1 text-[10px] rounded border border-slate-300 bg-white text-slate-800"
+                                        >
+                                            {Array.from({ length: 60 }, (_, i) => i + 1).map(z => (
+                                                <option key={z} value={String(z)}>Zone {z}</option>
+                                            ))}
+                                        </select>
+                                        <select
+                                            value={utmHemisphere}
+                                            onChange={(e) => setUtmHemisphere(e.target.value)}
+                                            aria-label="UTM Hemisphere"
+                                            className="w-16 px-1.5 py-1 text-[10px] rounded border border-slate-300 bg-white text-slate-800"
+                                        >
+                                            <option value="N">North</option>
+                                            <option value="S">South</option>
+                                        </select>
+                                    </div>
+                                    <div className="flex items-center gap-1.5">
+                                        <button
+                                            type="button"
+                                            onClick={handleConvertPendingUtm}
+                                            className="flex-1 py-1 rounded bg-slate-900 hover:bg-slate-800 text-white text-[10px] font-semibold cursor-pointer"
+                                        >
+                                            Convert &amp; Plot (EPSG:{utmHemisphere === 'S' ? 32700 + Number(utmZone) : 32600 + Number(utmZone)})
+                                        </button>
+                                        <button
+                                            type="button"
+                                            onClick={() => { setPendingUtmFile(null); setUploadErr(''); }}
+                                            className="px-2 py-1 rounded border border-slate-300 bg-white hover:bg-slate-50 text-[10px] cursor-pointer"
+                                        >
+                                            Cancel
+                                        </button>
+                                    </div>
+                                </div>
+                            )}
                         </div>
                     )}
 
@@ -435,8 +504,49 @@ function GisUploadPanel({
                     </button>
 
                     {uploadErr && (
-                        <div className="text-[10px] text-red-600 bg-red-50 border border-red-200 rounded-md px-2 py-1">
-                            {uploadErr}
+                        <div className="text-[10px] text-red-600 bg-red-50 border border-red-200 rounded-md px-2 py-1 space-y-1.5">
+                            <div>{uploadErr}</div>
+                            {pendingUtmFile?.mode === 'insar' && (
+                                <div className="pt-1 border-t border-red-200/80 space-y-1.5 text-slate-700">
+                                    <div className="flex items-center gap-1.5">
+                                        <select
+                                            value={utmZone}
+                                            onChange={(e) => setUtmZone(e.target.value)}
+                                            aria-label="UTM Zone"
+                                            className="flex-1 px-1.5 py-1 text-[10px] rounded border border-slate-300 bg-white text-slate-800"
+                                        >
+                                            {Array.from({ length: 60 }, (_, i) => i + 1).map(z => (
+                                                <option key={z} value={String(z)}>Zone {z}</option>
+                                            ))}
+                                        </select>
+                                        <select
+                                            value={utmHemisphere}
+                                            onChange={(e) => setUtmHemisphere(e.target.value)}
+                                            aria-label="UTM Hemisphere"
+                                            className="w-16 px-1.5 py-1 text-[10px] rounded border border-slate-300 bg-white text-slate-800"
+                                        >
+                                            <option value="N">North</option>
+                                            <option value="S">South</option>
+                                        </select>
+                                    </div>
+                                    <div className="flex items-center gap-1.5">
+                                        <button
+                                            type="button"
+                                            onClick={handleConvertPendingUtm}
+                                            className="flex-1 py-1 rounded bg-slate-900 hover:bg-slate-800 text-white text-[10px] font-semibold cursor-pointer"
+                                        >
+                                            Convert &amp; Plot (EPSG:{utmHemisphere === 'S' ? 32700 + Number(utmZone) : 32600 + Number(utmZone)})
+                                        </button>
+                                        <button
+                                            type="button"
+                                            onClick={() => { setPendingUtmFile(null); setUploadErr(''); }}
+                                            className="px-2 py-1 rounded border border-slate-300 bg-white hover:bg-slate-50 text-[10px] cursor-pointer"
+                                        >
+                                            Cancel
+                                        </button>
+                                    </div>
+                                </div>
+                            )}
                         </div>
                     )}
 

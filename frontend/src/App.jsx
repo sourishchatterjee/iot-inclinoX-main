@@ -41,9 +41,9 @@ const CalibrationUnitsPage = lazy(() => import('./pages/instrumentation/Calibrat
 const InstallationLocationPage = lazy(() => import('./pages/instrumentation/InstallationLocationPage'));
 const TestingCommissioningPage = lazy(() => import('./pages/instrumentation/TestingCommissioningPage'));
 const KmlMappingPage = lazy(() => import('./pages/KmlMappingPage'));
-// const DigitalTwinPage = lazy(() => import('./pages/DigitalTwinPage'));
-// const DigitalTwinFormPage = lazy(() => import('./pages/DigitalTwinFormPage'));
-// const DigitalTwinViewerPage = lazy(() => import('./pages/DigitalTwinViewerPage'));
+const DigitalTwinPage = lazy(() => import('./pages/DigitalTwinPage'));
+const DigitalTwinFormPage = lazy(() => import('./pages/DigitalTwinFormPage'));
+const DigitalTwinViewerPage = lazy(() => import('./pages/DigitalTwinViewerPage'));
 const SmartWallDesignsPage = lazy(() => import('./pages/smartwall/SmartWallDesignsPage'));
 const StructureDesignWizardPage = lazy(() => import('./pages/smartwall/StructureDesignWizardPage'));
 const QuickDesignPage = lazy(() => import('./pages/smartwall/QuickDesignPage'));
@@ -151,13 +151,11 @@ function MainLayout() {
             <Routes>
               <Route path="/" element={<DashboardPage devices={devices} currentDevice={currentDevice} onSelectDevice={setCurrentDevice} />} />
               <Route path="/dashboard" element={<DashboardPage devices={devices} currentDevice={currentDevice} onSelectDevice={setCurrentDevice} />} />
-              {/* Digital Twin routes commented out (files preserved)
               <Route path="/digital-twin" element={<DigitalTwinPage />} />
               <Route path="/digital-twin/new" element={<DigitalTwinFormPage />} />
               <Route path="/digital-twin/:id/edit" element={<DigitalTwinFormPage />} />
               <Route path="/digital-twin/:id/view" element={<DigitalTwinViewerPage viewOnly />} />
               <Route path="/digital-twin/:id" element={<DigitalTwinViewerPage />} />
-              */}
               <Route path="/smartwall" element={<Navigate to="/smartwall/designs" replace />} />
               <Route path="/smartwall/designs" element={<SmartWallDesignsPage />} />
               <Route path="/smartwall/structure/new" element={<StructureDesignWizardPage />} />

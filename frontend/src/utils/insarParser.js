@@ -1,6 +1,13 @@
 // Utility for parsing PS-InSAR datasets (CSV / GeoJSON / JSON) and computing
 // InSAR / Isolines with Deformation Velocity & multi-band slope scatterers from live device telemetry.
 
+import {
+  isValidLngLat,
+  detectGeoJsonProjection,
+  looksLikeUtmCoord,
+  normalizeCoordPair,
+} from './kmlParser.js';
+
 export const INSAR_COLOR_BANDS = [
   { id: 'gt15', label: 'More than 15', color: '#1e3a8a', velocity: 18.0, losDisp: 18.0 },
   { id: '10to15', label: '10 to 15', color: '#60a5fa', velocity: 12.5, losDisp: 12.5 },
@@ -156,15 +163,26 @@ function pointInRing(lng, lat, ring) {
   return inside;
 }
 
-export function parseInsarFile(text, fileName = 'insar.csv') {
+export function parseInsarFile(text, fileName = 'insar.csv', options = {}) {
   const trimmed = String(text || '').trim();
   if (!trimmed) throw new Error('Empty InSAR file');
 
   const lower = fileName.toLowerCase();
   const points = [];
+  let skippedInvalid = 0;
+  let sampleInvalid = null;
+  let projection = { type: 'wgs84', label: 'EPSG:4326' };
+
+  const recordInvalid = (x, y) => {
+    skippedInvalid += 1;
+    if (!sampleInvalid && Number.isFinite(x) && Number.isFinite(y)) {
+      sampleInvalid = [x, y];
+    }
+  };
 
   if (lower.endsWith('.json') || lower.endsWith('.geojson') || trimmed.startsWith('{') || trimmed.startsWith('[')) {
     const parsed = JSON.parse(trimmed);
+    projection = detectGeoJsonProjection(parsed, options);
     const items = Array.isArray(parsed)
       ? parsed
       : Array.isArray(parsed?.features)
@@ -191,9 +209,16 @@ export function parseInsarFile(text, fileName = 'insar.csv') {
       const baseTs = props.timestamp || props.date || new Date().toISOString();
 
       // Sample GeoJSON Polygon geometries into interior scatterer points so InSAR zone polygons also render as points
-      if (geomType === 'Polygon' && Array.isArray(coords?.[0]) && coords[0].length >= 3) {
-        const ring = coords[0].map(c => [Number(c[0]), Number(c[1])]).filter(c => Number.isFinite(c[0]) && Number.isFinite(c[1]));
-        if (ring.length >= 3) {
+      if ((geomType === 'Polygon' || geomType === 'MultiPolygon') && Array.isArray(coords)) {
+        const polyRings = geomType === 'MultiPolygon' ? coords.map(p => p?.[0]).filter(Boolean) : [coords[0]].filter(Boolean);
+        let sub = 1;
+        polyRings.forEach((rawRing) => {
+          if (!Array.isArray(rawRing) || rawRing.length < 3) return;
+          const ring = rawRing.map(c => normalizeCoordPair(c, projection)).filter(Boolean);
+          if (ring.length < 3) {
+            recordInvalid(Number(rawRing[0]?.[0]), Number(rawRing[0]?.[1]));
+            return;
+          }
           const lngs = ring.map(c => c[0]);
           const lats = ring.map(c => c[1]);
           const minLng = Math.min(...lngs);
@@ -203,7 +228,6 @@ export function parseInsarFile(text, fileName = 'insar.csv') {
           const steps = 6;
           const dLng = (maxLng - minLng) / steps || 0.0001;
           const dLat = (maxLat - minLat) / steps || 0.0001;
-          let sub = 1;
           for (let r = 0; r <= steps; r++) {
             for (let c = 0; c <= steps; c++) {
               const pLng = minLng + c * dLng;
@@ -226,18 +250,47 @@ export function parseInsarFile(text, fileName = 'insar.csv') {
               sub++;
             }
           }
-          return;
-        }
+        });
+        return;
       }
 
-      const lng = Array.isArray(coords) ? Number(coords[0]) : Number(props.lng ?? props.lon ?? props.longitude);
-      const lat = Array.isArray(coords) ? Number(coords[1]) : Number(props.lat ?? props.latitude);
-      if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
+      if (geomType === 'MultiPoint' && Array.isArray(coords)) {
+        coords.forEach((c, subIdx) => {
+          const pt = normalizeCoordPair(c, projection);
+          if (!pt) {
+            recordInvalid(Number(c?.[0]), Number(c?.[1]));
+            return;
+          }
+          points.push({
+            id: `${baseId}_${subIdx + 1}`,
+            lat: pt[1],
+            lng: pt[0],
+            losDisp,
+            velocity,
+            velocityDaily: Number((velocity / 365.25).toFixed(4)),
+            coherence,
+            elevation,
+            track: baseTrack,
+            timestamp: baseTs,
+            source: `Uploaded (${fileName})`,
+            rawProps: props,
+          });
+        });
+        return;
+      }
+
+      const rawLng = Array.isArray(coords) ? Number(coords[0]) : Number(props.lng ?? props.lon ?? props.longitude);
+      const rawLat = Array.isArray(coords) ? Number(coords[1]) : Number(props.lat ?? props.latitude);
+      const pt = normalizeCoordPair([rawLng, rawLat], projection);
+      if (!pt) {
+        recordInvalid(rawLng, rawLat);
+        return;
+      }
 
       points.push({
         id: baseId,
-        lat,
-        lng,
+        lat: pt[1],
+        lng: pt[0],
         losDisp,
         velocity,
         velocityDaily: Number((velocity / 365.25).toFixed(4)),
@@ -250,13 +303,14 @@ export function parseInsarFile(text, fileName = 'insar.csv') {
       });
     });
   } else {
+    projection = detectGeoJsonProjection(null, options);
     const lines = trimmed.split(/\r?\n/).filter(l => l.trim().length > 0);
     if (lines.length < 2) throw new Error('InSAR CSV must contain a header row and data rows');
     const headers = parseCsvLine(lines[0]);
 
     const idxId = findHeaderIndex(headers, ['id', 'psid', 'pointid', 'sensor', 'name', 'code']);
-    const idxLat = findHeaderIndex(headers, ['lat', 'latitude', 'y']);
-    const idxLng = findHeaderIndex(headers, ['lng', 'lon', 'long', 'longitude', 'x']);
+    const idxLat = findHeaderIndex(headers, ['lat', 'latitude', 'y', 'northing']);
+    const idxLng = findHeaderIndex(headers, ['lng', 'lon', 'long', 'longitude', 'x', 'easting']);
     const idxDisp = findHeaderIndex(headers, ['losdisp', 'displacement', 'dispmm', 'disp', 'mm', 'defomm', 'cumulative']);
     const idxVel = findHeaderIndex(headers, ['velocity', 'vel', 'velmmyr', 'velocitymmyr', 'rate']);
     const idxCoh = findHeaderIndex(headers, ['coherence', 'coh', 'gamma']);
@@ -270,9 +324,13 @@ export function parseInsarFile(text, fileName = 'insar.csv') {
 
     for (let r = 1; r < lines.length; r++) {
       const cols = parseCsvLine(lines[r]);
-      const lat = parseFloat(cols[idxLat]);
-      const lng = parseFloat(cols[idxLng]);
-      if (!Number.isFinite(lat) || !Number.isFinite(lng)) continue;
+      const rawLat = parseFloat(cols[idxLat]);
+      const rawLng = parseFloat(cols[idxLng]);
+      const pt = normalizeCoordPair([rawLng, rawLat], projection);
+      if (!pt) {
+        recordInvalid(rawLng, rawLat);
+        continue;
+      }
 
       const dispRaw = idxDisp !== -1 ? parseFloat(cols[idxDisp]) : 0;
       const losDisp = Number.isFinite(dispRaw) ? Number(dispRaw.toFixed(3)) : 0;
@@ -287,8 +345,8 @@ export function parseInsarFile(text, fileName = 'insar.csv') {
 
       points.push({
         id: idxId !== -1 && cols[idxId] ? cols[idxId] : `PS_INSAR_${String(r).padStart(3, '0')}`,
-        lat,
-        lng,
+        lat: pt[1],
+        lng: pt[0],
         losDisp,
         velocity: Number.isFinite(velRaw) ? Number(velRaw.toFixed(2)) : 0,
         velocityDaily: Number.isFinite(velRaw) ? Number((velRaw / 365.25).toFixed(4)) : 0,
@@ -302,7 +360,32 @@ export function parseInsarFile(text, fileName = 'insar.csv') {
     }
   }
 
-  return points;
+  if (!points.length && skippedInvalid > 0) {
+    const sampleX = Number(sampleInvalid?.[0]);
+    const sampleY = Number(sampleInvalid?.[1]);
+    const looksSwapped =
+      Number.isFinite(sampleX) &&
+      Number.isFinite(sampleY) &&
+      Math.abs(sampleX) <= 90 &&
+      Math.abs(sampleY) > 90 &&
+      Math.abs(sampleY) <= 180;
+    const isUtm = projection.type === 'wgs84' && looksLikeUtmCoord(sampleX, sampleY);
+    const sampleText = sampleInvalid ? ` (sample: [${sampleInvalid[0]}, ${sampleInvalid[1]}])` : '';
+    const err = new Error(
+      isUtm
+        ? `UTM coordinates detected${sampleText} without CRS metadata. Select the UTM zone and hemisphere below to convert to WGS84.`
+        : looksSwapped
+        ? `Invalid coordinates${sampleText}: values appear to be [lat, lng] instead of [lng, lat].`
+        : `No valid WGS84 (EPSG:4326) coordinates found in "${fileName}"${sampleText}. Expected lat in -90..90 and lng in -180..180.`
+    );
+    if (isUtm) {
+      err.code = 'UTM_ZONE_REQUIRED';
+      err.sample = sampleInvalid;
+    }
+    throw err;
+  }
+
+  return points.filter(p => isValidLngLat(p.lng, p.lat));
 }
 
 function extractStructureRing(rawPoly) {

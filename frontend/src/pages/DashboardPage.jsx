@@ -292,7 +292,17 @@ export default function DashboardPage({ devices = [] }) {
   }, [showInsar, visibleDevices, insarTelemetryByDevice]);
 
   const zoomToUploadedInsarLayer = (layer) => {
-    const pts = layer?.points || [];
+    const pts = (layer?.points || []).filter(
+      p =>
+        typeof p?.lng === 'number' &&
+        typeof p?.lat === 'number' &&
+        Number.isFinite(p.lng) &&
+        Number.isFinite(p.lat) &&
+        p.lng >= -180 &&
+        p.lng <= 180 &&
+        p.lat >= -90 &&
+        p.lat <= 90
+    );
     if (!pts.length || !mapInstance) return;
     const lngs = pts.map(p => p.lng);
     const lats = pts.map(p => p.lat);

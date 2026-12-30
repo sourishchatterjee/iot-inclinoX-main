@@ -42,7 +42,7 @@ import { formatAssetUrl } from '../api/apiClient';
 
 const TOP_NAV_ITEMS = [
   { id: 'dashboard', path: '/', label: 'Dashboard', icon: LayoutDashboard },
-  // { id: 'digital-twin', path: '/digital-twin', label: 'Digital Twin', icon: Box },
+  { id: 'digital-twin', path: '/digital-twin', label: 'Digital Twin', icon: Box },
   { id: 'organizations', path: '/organizations', label: 'Organizations', icon: Building2, minRole: 'ORG_ADMIN' },
 ];
 
@@ -57,17 +57,17 @@ const PROJECT_SITE_SECTION = {
   ],
 };
 
-const SMARTWALL_SECTION = {
-  id: 'smartwall-section',
-  label: 'SmartWall Design',
-  icon: Compass,
-  items: [
-    { id: 'smartwall-designs', path: '/smartwall/designs', label: 'Designs', icon: Layers },
-    { id: 'smartwall-structure', path: '/smartwall/structure/new', label: 'Structure Design', icon: Ruler },
-    { id: 'smartwall-quick', path: '/smartwall/quick-design', label: 'Quick Design', icon: Zap },
-    { id: 'smartwall-cad-3d', path: '/smartwall/cad-3d', label: 'CAD to 3D Model', icon: Box },
-  ],
-};
+// const SMARTWALL_SECTION = {
+//   id: 'smartwall-section',
+//   label: 'SmartWall Design',
+//   icon: Compass,
+//   items: [
+//     { id: 'smartwall-designs', path: '/smartwall/designs', label: 'Designs', icon: Layers },
+//     { id: 'smartwall-structure', path: '/smartwall/structure/new', label: 'Structure Design', icon: Ruler },
+//     { id: 'smartwall-quick', path: '/smartwall/quick-design', label: 'Quick Design', icon: Zap },
+//     { id: 'smartwall-cad-3d', path: '/smartwall/cad-3d', label: 'CAD to 3D Model', icon: Box },
+//   ],
+// };
 
 const DEVICES_SECTION = {
   id: 'devices-section',
@@ -131,14 +131,14 @@ function isPathActive(item, pathname) {
   return (
     pathname === item.path ||
     (item.path === '/' && (pathname === '' || pathname === '/dashboard')) ||
-    // (item.path === '/digital-twin' && pathname.startsWith('/digital-twin')) ||
+    (item.path === '/digital-twin' && pathname.startsWith('/digital-twin')) ||
     (item.path === '/projects' && pathname.startsWith('/projects')) ||
     (item.path === '/sites' && (pathname.startsWith('/sites') || pathname.startsWith('/locations'))) ||
     (item.path === '/monitored-zones' && (pathname.startsWith('/monitored-zones') || pathname.startsWith('/structures') || pathname.startsWith('/assets'))) ||
-    (item.path === '/smartwall/designs' && (pathname === '/smartwall' || pathname.startsWith('/smartwall/designs'))) ||
-    (item.path === '/smartwall/structure/new' && pathname.startsWith('/smartwall/structure')) ||
-    (item.path === '/smartwall/quick-design' && pathname.startsWith('/smartwall/quick-design')) ||
-    (item.path === '/smartwall/cad-3d' && pathname.startsWith('/smartwall/cad-3d')) ||
+    // (item.path === '/smartwall/designs' && (pathname === '/smartwall' || pathname.startsWith('/smartwall/designs'))) ||
+    // (item.path === '/smartwall/structure/new' && pathname.startsWith('/smartwall/structure')) ||
+    // (item.path === '/smartwall/quick-design' && pathname.startsWith('/smartwall/quick-design')) ||
+    // (item.path === '/smartwall/cad-3d' && pathname.startsWith('/smartwall/cad-3d')) ||
     (item.path === '/kml-mapping' && pathname.startsWith('/kml-mapping')) ||
     (item.path === '/devices/registration' && (pathname === '/devices' || pathname.startsWith('/devices/registration') || (pathname.startsWith('/devices/') && !pathname.startsWith('/devices/configuration') && !pathname.startsWith('/devices/allocation')))) ||
     (item.path === '/devices/allocation' && pathname.startsWith('/devices/allocation')) ||
@@ -175,7 +175,7 @@ export default function Sidebar({
 }) {
   const location = useLocation();
   const [projectSiteOpen, setProjectSiteOpen] = useState(() => isSectionRouteActive(PROJECT_SITE_SECTION, location.pathname));
-  const [smartwallOpen, setSmartwallOpen] = useState(() => isSectionRouteActive(SMARTWALL_SECTION, location.pathname));
+  // const [smartwallOpen, setSmartwallOpen] = useState(() => isSectionRouteActive(SMARTWALL_SECTION, location.pathname));
   const [devicesOpen, setDevicesOpen] = useState(() => isSectionRouteActive(DEVICES_SECTION, location.pathname));
   const [instrumentationOpen, setInstrumentationOpen] = useState(() => isSectionRouteActive(INSTRUMENTATION_SECTION, location.pathname));
   const [reportsOpen, setReportsOpen] = useState(() => isSectionRouteActive(REPORTS_SECTION, location.pathname));
@@ -183,7 +183,7 @@ export default function Sidebar({
 
   useEffect(() => {
     setProjectSiteOpen(isSectionRouteActive(PROJECT_SITE_SECTION, location.pathname));
-    setSmartwallOpen(isSectionRouteActive(SMARTWALL_SECTION, location.pathname));
+    // setSmartwallOpen(isSectionRouteActive(SMARTWALL_SECTION, location.pathname));
     setDevicesOpen(isSectionRouteActive(DEVICES_SECTION, location.pathname));
     setInstrumentationOpen(isSectionRouteActive(INSTRUMENTATION_SECTION, location.pathname));
     setReportsOpen(isSectionRouteActive(REPORTS_SECTION, location.pathname));
@@ -227,7 +227,7 @@ export default function Sidebar({
 
   const isCompact = !desktopOpen && !mobileOpen;
   const projectSiteHasActive = isSectionRouteActive(PROJECT_SITE_SECTION, location.pathname);
-  const smartwallHasActive = isSectionRouteActive(SMARTWALL_SECTION, location.pathname);
+  // const smartwallHasActive = isSectionRouteActive(SMARTWALL_SECTION, location.pathname);
   const devicesHasActive = isSectionRouteActive(DEVICES_SECTION, location.pathname);
   const instrumentationHasActive = isSectionRouteActive(INSTRUMENTATION_SECTION, location.pathname);
   const reportsHasActive = isSectionRouteActive(REPORTS_SECTION, location.pathname);
@@ -386,7 +386,7 @@ export default function Sidebar({
           </div>
 
           {/* SmartWall Design Section (/smartwall/designs, /smartwall/structure/new, /smartwall/quick-design) */}
-          <div className="pb-1">
+          {/* <div className="pb-1">
             {isCompact ? (
               <div className="border-b border-slate-100 dark:border-zinc-800 pb-1.5 mb-1 space-y-1" title="SmartWall Design">
                 {SMARTWALL_SECTION.items.map(item => renderNavButton(item))}
@@ -412,7 +412,7 @@ export default function Sidebar({
                 )}
               </div>
             )}
-          </div>
+          </div> */}
 
 
 

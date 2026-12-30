@@ -887,8 +887,10 @@ export default function LocationMapView({
       .filter(f => f.geometry?.type === 'Point')
       .slice(0, 500)
       .forEach(feat => {
-        const [lng, lat] = feat.geometry.coordinates;
-        if (typeof lng !== 'number' || typeof lat !== 'number') return;
+        const coords = feat.geometry?.coordinates;
+        if (!Array.isArray(coords) || coords.length < 2) return;
+        const [lng, lat] = coords;
+        if (!isValidLatLng(lat, lng)) return;
         const color = feat.properties?.color || '#4f7df3';
         const el = document.createElement('div');
         el.className = 'uploaded-gis-pin cursor-pointer select-none';
@@ -1718,6 +1720,7 @@ export default function LocationMapView({
       const visible = [];
       for (let i = 0; i < pts.length; i++) {
         const pt = pts[i];
+        if (!pt || !isValidLatLng(pt.lat, pt.lng)) continue;
         const p = map.project([pt.lng, pt.lat]);
         if (p.x < -60 || p.x > w + 60 || p.y < -60 || p.y > h + 60) continue;
         const val = metricKey === 'velocity' ? Number(pt.velocity ?? 0) : Number(pt.losDisp ?? 0);
@@ -2760,30 +2763,44 @@ export default function LocationMapView({
             : [];
           const upPolys = visibleUploadedFeatures
             .filter(f => f.geometry?.type === 'Polygon' && Array.isArray(f.geometry.coordinates?.[0]))
-            .map((f, idx) => ({
-              key: f.properties?.__fid || `up-poly-${idx}`,
-              pointsStr: f.geometry.coordinates[0].map(c => {
-                const pt = map.project([c[0], c[1]]);
-                return `${pt.x.toFixed(1)},${pt.y.toFixed(1)}`;
-              }).join(' '),
-              fill: f.properties?.polyColor || '#22c55e',
-              fillOpacity: f.properties?.polyOpacity ?? 0.28,
-              stroke: f.properties?.lineColor || '#15803d',
-              strokeWidth: f.properties?.lineWidth || 3,
-              feature: f,
-            }));
+            .map((f, idx) => {
+              const validCoords = f.geometry.coordinates[0].filter(
+                c => Array.isArray(c) && isValidLatLng(c[1], c[0])
+              );
+              if (validCoords.length < 3) return null;
+              return {
+                key: f.properties?.__fid || `up-poly-${idx}`,
+                pointsStr: validCoords.map(c => {
+                  const pt = map.project([c[0], c[1]]);
+                  return `${pt.x.toFixed(1)},${pt.y.toFixed(1)}`;
+                }).join(' '),
+                fill: f.properties?.polyColor || '#22c55e',
+                fillOpacity: f.properties?.polyOpacity ?? 0.28,
+                stroke: f.properties?.lineColor || '#15803d',
+                strokeWidth: f.properties?.lineWidth || 3,
+                feature: f,
+              };
+            })
+            .filter(Boolean);
           const upLines = visibleUploadedFeatures
             .filter(f => f.geometry?.type === 'LineString' && Array.isArray(f.geometry.coordinates))
-            .map((f, idx) => ({
-              key: f.properties?.__fid || `up-line-${idx}`,
-              pointsStr: f.geometry.coordinates.map(c => {
-                const pt = map.project([c[0], c[1]]);
-                return `${pt.x.toFixed(1)},${pt.y.toFixed(1)}`;
-              }).join(' '),
-              stroke: f.properties?.lineColor || '#0b66e4',
-              strokeWidth: f.properties?.lineWidth || 4,
-              feature: f,
-            }));
+            .map((f, idx) => {
+              const validCoords = f.geometry.coordinates.filter(
+                c => Array.isArray(c) && isValidLatLng(c[1], c[0])
+              );
+              if (validCoords.length < 2) return null;
+              return {
+                key: f.properties?.__fid || `up-line-${idx}`,
+                pointsStr: validCoords.map(c => {
+                  const pt = map.project([c[0], c[1]]);
+                  return `${pt.x.toFixed(1)},${pt.y.toFixed(1)}`;
+                }).join(' '),
+                stroke: f.properties?.lineColor || '#0b66e4',
+                strokeWidth: f.properties?.lineWidth || 4,
+                feature: f,
+              };
+            })
+            .filter(Boolean);
 
           return (
             <svg key={toolSvgTick} className="absolute inset-0 w-full h-full pointer-events-none z-[2]">
