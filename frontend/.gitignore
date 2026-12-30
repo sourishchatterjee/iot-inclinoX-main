@@ -1,0 +1,48 @@
+# Logs
+logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+# Node dependencies & Lockfiles
+node_modules
+package-lock.json
+yarn.lock
+# Production Builds & Uploads
+dist
+dist-ssr
+*.local
+uploads/
+upload/
+public/uploads/
+storage/
+temp/
+tmp/
+*.tmp
+*.bak
+
+# Docker
+Dockerfile*
+*.dockerfile
+.dockerignore
+
+# Editor directories and files
+.vscode/*
+!.vscode/extensions.json
+.idea
+.DS_Store
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+
+# Environment
+.env
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local

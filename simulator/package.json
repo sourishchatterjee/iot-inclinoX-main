@@ -1,0 +1,11 @@
+{
+  "name": "tiltmiter-simulator",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "start": "node digitalTwin4Simulator.js",
+    "once": "node digitalTwin4Simulator.js --once",
+    "backfill": "node digitalTwin4Simulator.js --backfill 24"
+  }
+}

@@ -1,0 +1,431 @@
+{
+  "info": {
+    "_postman_id": "f4c91020-61e4-4abd-b1aa-57573b72e6a7",
+    "name": "Inclinometer & Dam Monitoring - Complete All-Services API",
+    "description": "Complete Postman v2.1 collection covering all Backend Fastify MVC endpoints (:5001), DataNormalization Gateway (:8090), Risk Assessment Engine (:8095), Alert Generation Engine (:8096), and Notification Service (:8097).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:5001", "type": "string" },
+    { "key": "normUrl", "value": "http://localhost:8090", "type": "string" },
+    { "key": "riskUrl", "value": "http://localhost:8095", "type": "string" },
+    { "key": "alertUrl", "value": "http://localhost:8096", "type": "string" },
+    { "key": "notifUrl", "value": "http://localhost:8097", "type": "string" },
+    { "key": "token", "value": "", "type": "string" },
+    { "key": "refreshToken", "value": "", "type": "string" }
+  ],
+  "auth": {
+    "type": "bearer",
+    "bearer": [{ "key": "token", "value": "{{token}}", "type": "string" }]
+  },
+  "item": [
+    {
+      "name": "1. Auth, Users & Subscriptions",
+      "item": [
+        { "name": "Backend Health", "request": { "auth": { "type": "noauth" }, "method": "GET", "url": "{{baseUrl}}/health" } },
+        {
+          "name": "Auth - Login (Auto-sets {{token}})",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "const tok = json.accessToken || json.token || (json.data && json.data.accessToken);",
+                  "if (tok) { pm.collectionVariables.set('token', tok); }",
+                  "if (json.refreshToken) { pm.collectionVariables.set('refreshToken', json.refreshToken); }"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"username\": \"superadmin\",\n  \"password\": \"superadmin123\"\n}" },
+            "url": "{{baseUrl}}/api/auth/login"
+          }
+        },
+        {
+          "name": "Auth - Register",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"username\": \"engineer1\",\n  \"email\": \"engineer1@example.com\",\n  \"password\": \"Password123!\",\n  \"fullName\": \"Site Engineer\"\n}" },
+            "url": "{{baseUrl}}/api/auth/register"
+          }
+        },
+        {
+          "name": "Auth - Refresh Token",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"refreshToken\": \"{{refreshToken}}\"\n}" },
+            "url": "{{baseUrl}}/api/auth/refresh"
+          }
+        },
+        { "name": "Auth - Get Profile", "request": { "method": "GET", "url": "{{baseUrl}}/api/auth/profile" } },
+        { "name": "Users - List", "request": { "method": "GET", "url": "{{baseUrl}}/api/users" } },
+        {
+          "name": "Users - Create",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"username\": \"operator1\",\n  \"email\": \"operator1@example.com\",\n  \"password\": \"Operator123!\",\n  \"role\": \"USER\",\n  \"fullName\": \"Dam Operator\"\n}" },
+            "url": "{{baseUrl}}/api/users"
+          }
+        },
+        {
+          "name": "Users - Update",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"fullName\": \"Senior Dam Operator\",\n  \"status\": \"ACTIVE\"\n}" },
+            "url": "{{baseUrl}}/api/users/1"
+          }
+        },
+        { "name": "Users - Delete", "request": { "method": "DELETE", "url": "{{baseUrl}}/api/users/999" } },
+        { "name": "Subscriptions - Plans (Public)", "request": { "auth": { "type": "noauth" }, "method": "GET", "url": "{{baseUrl}}/api/subscriptions/plans" } },
+        { "name": "Subscriptions - Current", "request": { "method": "GET", "url": "{{baseUrl}}/api/subscriptions/current" } },
+        { "name": "Subscriptions - List All", "request": { "method": "GET", "url": "{{baseUrl}}/api/subscriptions" } }
+      ]
+    },
+    {
+      "name": "2. Dynamic Telemetry Query",
+      "item": [
+        { "name": "Discover Dynamic Parameters", "request": { "method": "GET", "url": "{{baseUrl}}/api/telemetry/parameters?deviceIds=TEHRI-TM-01,TEHRI-INC-01&sensorIds=TEHRI-PZ-01,TEHRI-WLS-01" } },
+        {
+          "name": "Query singleDP (Latest Snapshot)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"config\": [\n    { \"label\": \"Crest Temperature\", \"devID\": \"TEHRI-TM-01\", \"sensorId\": \"temperature\", \"operator\": \"lastDP\", \"precision\": 2 },\n    { \"label\": \"Pore Water Pressure\", \"devID\": \"TEHRI-DL-01\", \"sensorId\": \"TEHRI-PZ-01\", \"operator\": \"lastDP\", \"color\": \"#0e7715\", \"precision\": 2 }\n  ],\n  \"startTime\": 1732608000000,\n  \"endTime\": 1798761599000,\n  \"timeZone\": \"Asia/Kolkata\",\n  \"interval\": \"5m\",\n  \"type\": \"singleDP\"\n}" },
+            "url": "{{baseUrl}}/api/telemetry/query"
+          }
+        },
+        {
+          "name": "Query seriesDP (Interval + Min/Max/Avg/All)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"config\": [\n    { \"label\": \"Crest X-Tilt\", \"devID\": \"TEHRI-TM-01\", \"sensorId\": \"xTilt\", \"operator\": \"avg\", \"precision\": 4 },\n    { \"label\": \"Pore Pressure Stats\", \"devID\": \"TEHRI-DL-01\", \"sensorId\": \"TEHRI-PZ-01\", \"operator\": \"all\", \"color\": \"#2563eb\", \"precision\": 2 }\n  ],\n  \"startTime\": 1732608000000,\n  \"endTime\": 1798761599000,\n  \"timeZone\": \"Asia/Kolkata\",\n  \"interval\": \"1h\",\n  \"type\": \"seriesDP\"\n}" },
+            "url": "{{baseUrl}}/api/telemetry/query"
+          }
+        },
+        { "name": "Query GET (URL Params)", "request": { "method": "GET", "url": "{{baseUrl}}/api/telemetry/query?type=seriesDP&interval=1h" } },
+        { "name": "Get Device Telemetry History", "request": { "method": "GET", "url": "{{baseUrl}}/api/telemetry/TEHRI-TM-01" } },
+        { "name": "Get Device Latest Telemetry", "request": { "method": "GET", "url": "{{baseUrl}}/api/telemetry/TEHRI-TM-01/latest" } },
+        { "name": "Get Sensor Telemetry (By Instrument)", "request": { "method": "GET", "url": "{{baseUrl}}/api/telemetry/sensor/TEHRI-PZ-01" } },
+        { "name": "Get Sensor Telemetry (Alias)", "request": { "method": "GET", "url": "{{baseUrl}}/api/sensors/TEHRI-PZ-01/telemetry" } }
+      ]
+    },
+    {
+      "name": "3. Organizations, Projects, Sites & Structures",
+      "item": [
+        { "name": "Orgs - List", "request": { "method": "GET", "url": "{{baseUrl}}/api/organizations" } },
+        { "name": "Orgs - Get Logo", "request": { "method": "GET", "url": "{{baseUrl}}/api/organizations/logo" } },
+        { "name": "Orgs - Public Tenant Logo", "request": { "auth": { "type": "noauth" }, "method": "GET", "url": "{{baseUrl}}/api/public/tenant-logo" } },
+        {
+          "name": "Orgs - Create",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"name\": \"Dam Safety Authority\",\n  \"code\": \"DSA-01\",\n  \"contactEmail\": \"ops@dsa.example.in\"\n}" },
+            "url": "{{baseUrl}}/api/organizations"
+          }
+        },
+        {
+          "name": "Orgs - Update",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"name\": \"Dam Safety Authority Updated\"\n}" },
+            "url": "{{baseUrl}}/api/organizations/3"
+          }
+        },
+        { "name": "Orgs - Upload Logo", "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"logoBase64\": \"\"\n}" }, "url": "{{baseUrl}}/api/organizations/3/logo" } },
+        { "name": "Orgs - Delete Logo", "request": { "method": "DELETE", "url": "{{baseUrl}}/api/organizations/3/logo" } },
+        { "name": "Orgs - Delete", "request": { "method": "DELETE", "url": "{{baseUrl}}/api/organizations/999" } },
+        { "name": "Projects - List", "request": { "method": "GET", "url": "{{baseUrl}}/api/projects" } },
+        {
+          "name": "Projects - Create",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"name\": \"Bhakra Dam Monitoring\",\n  \"code\": \"BBMB-01\",\n  \"location\": \"Bilaspur, Himachal Pradesh, India\"\n}" },
+            "url": "{{baseUrl}}/api/projects"
+          }
+        },
+        { "name": "Projects - Update", "request": { "method": "PUT", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"status\": \"ACTIVE\"\n}" }, "url": "{{baseUrl}}/api/projects/3" } },
+        { "name": "Projects - Delete", "request": { "method": "DELETE", "url": "{{baseUrl}}/api/projects/999" } },
+        { "name": "Sites - List", "request": { "method": "GET", "url": "{{baseUrl}}/api/sites" } },
+        {
+          "name": "Sites - Create",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"id\": \"SITE-NEW-01\",\n  \"name\": \"Right Bank Abutment\",\n  \"projectId\": 3,\n  \"latitude\": 30.378,\n  \"longitude\": 78.481\n}" },
+            "url": "{{baseUrl}}/api/sites"
+          }
+        },
+        { "name": "Sites - Update", "request": { "method": "PUT", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"name\": \"Main Rockfill Embankment & Crest\"\n}" }, "url": "{{baseUrl}}/api/sites/SITE-TEHRI-MAIN" } },
+        { "name": "Sites - Delete", "request": { "method": "DELETE", "url": "{{baseUrl}}/api/sites/SITE-NEW-01" } },
+        { "name": "Structures - List", "request": { "method": "GET", "url": "{{baseUrl}}/api/structures" } },
+        { "name": "Structures - Get Single", "request": { "method": "GET", "url": "{{baseUrl}}/api/structures/STR-TEHRI-CREST" } },
+        {
+          "name": "Structures - Create",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"id\": \"STR-NEW-01\",\n  \"siteId\": \"SITE-TEHRI-MAIN\",\n  \"name\": \"Downstream Toe Drain\",\n  \"type\": \"Embankment\",\n  \"latitude\": 30.377,\n  \"longitude\": 78.481\n}" },
+            "url": "{{baseUrl}}/api/structures"
+          }
+        },
+        { "name": "Structures - Update", "request": { "method": "PUT", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"name\": \"Main Dam Crest Section\"\n}" }, "url": "{{baseUrl}}/api/structures/STR-TEHRI-CREST" } },
+        {
+          "name": "Structures - Update Polygon",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"polygonColor\": \"#7c3aed\",\n  \"polygon\": [\n    { \"lat\": 30.3784, \"lng\": 78.4795 },\n    { \"lat\": 30.3786, \"lng\": 78.4815 },\n    { \"lat\": 30.3773, \"lng\": 78.4817 }\n  ]\n}" },
+            "url": "{{baseUrl}}/api/structures/STR-TEHRI-CREST/polygon"
+          }
+        },
+        {
+          "name": "Structures - Update Single Device Location",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"latitude\": 30.3778,\n  \"longitude\": 78.4806\n}" },
+            "url": "{{baseUrl}}/api/structures/STR-TEHRI-CREST/devices/TEHRI-TM-01/location"
+          }
+        },
+        {
+          "name": "Structures - Update Multiple Device Locations",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"locations\": [\n    { \"deviceId\": \"TEHRI-TM-01\", \"latitude\": 30.3778, \"longitude\": 78.4806 }\n  ]\n}" },
+            "url": "{{baseUrl}}/api/structures/STR-TEHRI-CREST/devices/locations"
+          }
+        },
+        { "name": "Structures - Delete", "request": { "method": "DELETE", "url": "{{baseUrl}}/api/structures/STR-NEW-01" } }
+      ]
+    },
+    {
+      "name": "4. Devices & Calibration",
+      "item": [
+        { "name": "Devices - List", "request": { "method": "GET", "url": "{{baseUrl}}/api/devices" } },
+        { "name": "Devices - Get Single", "request": { "method": "GET", "url": "{{baseUrl}}/api/devices/TEHRI-TM-01" } },
+        {
+          "name": "Devices - Create",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"id\": \"TEHRI-NEW-01\",\n  \"name\": \"Dam Sensor Node\",\n  \"siteId\": \"SITE-TEHRI-MAIN\",\n  \"structureId\": \"STR-TEHRI-CREST\",\n  \"deviceModel\": \"GeoLog-16Ch\",\n  \"latitude\": 30.3779,\n  \"longitude\": 78.4807\n}" },
+            "url": "{{baseUrl}}/api/devices"
+          }
+        },
+        { "name": "Devices - Update", "request": { "method": "PUT", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"status\": \"ONLINE\"\n}" }, "url": "{{baseUrl}}/api/devices/TEHRI-TM-01" } },
+        { "name": "Devices - Upload Image", "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"imageBase64\": \"\"\n}" }, "url": "{{baseUrl}}/api/devices/TEHRI-TM-01/image" } },
+        { "name": "Devices - Delete Image", "request": { "method": "DELETE", "url": "{{baseUrl}}/api/devices/TEHRI-TM-01/image" } },
+        { "name": "Devices - Set Reference Zero", "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{}" }, "url": "{{baseUrl}}/api/devices/TEHRI-TM-01/set-reference" } },
+        { "name": "Devices - Reset Reference Zero", "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{}" }, "url": "{{baseUrl}}/api/devices/TEHRI-TM-01/reset-reference" } },
+        { "name": "Devices - Zero Readings", "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"scope\": \"latest\"\n}" }, "url": "{{baseUrl}}/api/devices/TEHRI-TM-01/zero-readings" } },
+        { "name": "Devices - Bulk Zero Readings", "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"deviceIds\": [\"TEHRI-TM-01\"],\n  \"scope\": \"latest\"\n}" }, "url": "{{baseUrl}}/api/devices/bulk/zero-readings" } },
+        { "name": "Devices - Delete", "request": { "method": "DELETE", "url": "{{baseUrl}}/api/devices/TEHRI-NEW-01" } }
+      ]
+    },
+    {
+      "name": "5. Instrumentation & Dataloggers",
+      "item": [
+        { "name": "Instruments - List", "request": { "method": "GET", "url": "{{baseUrl}}/api/instruments" } },
+        {
+          "name": "Instruments - Register",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"id\": \"TEHRI-PZ-99\",\n  \"instrumentType\": \"Piezometer\",\n  \"serialNumber\": \"PZ-99\",\n  \"manufacturer\": \"Encardio-Rite\",\n  \"associatedDeviceId\": \"TEHRI-DL-01\",\n  \"siteId\": \"SITE-TEHRI-MAIN\"\n}" },
+            "url": "{{baseUrl}}/api/instruments"
+          }
+        },
+        { "name": "Instruments - Update", "request": { "method": "PUT", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"status\": \"COMMISSIONED\"\n}" }, "url": "{{baseUrl}}/api/instruments/TEHRI-PZ-01" } },
+        { "name": "Instruments - Update Thresholds", "request": { "method": "PUT", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"thresholds\": { \"warning\": 420, \"critical\": 500 }\n}" }, "url": "{{baseUrl}}/api/instruments/TEHRI-PZ-01/thresholds" } },
+        { "name": "Instruments - Update Calibration", "request": { "method": "PUT", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"rawUnit\": \"Hz\",\n  \"engineeringUnit\": \"kPa\",\n  \"method\": \"Manufacturer formula\"\n}" }, "url": "{{baseUrl}}/api/instruments/TEHRI-PZ-01/calibration" } },
+        { "name": "Instruments - Update Installation", "request": { "method": "PUT", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"siteZone\": \"SITE-TEHRI-MAIN\",\n  \"chainage\": \"CH 0+240\",\n  \"depthM\": \"25.0\"\n}" }, "url": "{{baseUrl}}/api/instruments/TEHRI-PZ-01/installation" } },
+        { "name": "Instruments - Get Commissioning", "request": { "method": "GET", "url": "{{baseUrl}}/api/instruments/TEHRI-PZ-01/commissioning" } },
+        { "name": "Instruments - Save Commissioning", "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"checks\": []\n}" }, "url": "{{baseUrl}}/api/instruments/TEHRI-PZ-01/commissioning" } },
+        { "name": "Instruments - Delete", "request": { "method": "DELETE", "url": "{{baseUrl}}/api/instruments/TEHRI-PZ-99" } },
+        { "name": "Datalogger - Get Channels", "request": { "method": "GET", "url": "{{baseUrl}}/api/dataloggers/TEHRI-DL-01/channels" } },
+        { "name": "Datalogger - Save Channels", "request": { "method": "PUT", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"channels\": [{ \"channelCode\": \"CH3\", \"interfaceType\": \"Vibrating Wire\", \"instrumentId\": \"TEHRI-PZ-01\" }]\n}" }, "url": "{{baseUrl}}/api/dataloggers/TEHRI-DL-01/channels" } },
+        { "name": "Equipment - Update Location", "request": { "method": "PUT", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"latitude\": 30.3776,\n  \"longitude\": 78.4811\n}" }, "url": "{{baseUrl}}/api/equipment/TEHRI-DL-01/location" } }
+      ]
+    },
+    {
+      "name": "6. Alarms, Alert Rules, Maintenance & Tickets",
+      "item": [
+        { "name": "Alert Rules - List", "request": { "method": "GET", "url": "{{baseUrl}}/api/alert-rules" } },
+        { "name": "Alert Rules - Hierarchy", "request": { "method": "GET", "url": "{{baseUrl}}/api/alert-rules/hierarchy" } },
+        {
+          "name": "Alert Rules - Create",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"ruleName\": \"Crest Tilt Alert\",\n  \"parameter\": \"tilt\",\n  \"thresholdValue\": 1.5,\n  \"severity\": \"CRITICAL\",\n  \"deviceIds\": [\"TEHRI-TM-01\"]\n}" },
+            "url": "{{baseUrl}}/api/alert-rules"
+          }
+        },
+        { "name": "Alert Rules - Update", "request": { "method": "PUT", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"enabled\": true\n}" }, "url": "{{baseUrl}}/api/alert-rules/1" } },
+        { "name": "Alert Rules - Trigger Test", "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{}" }, "url": "{{baseUrl}}/api/alert-rules/1/trigger" } },
+        { "name": "Alert Rules - Delete", "request": { "method": "DELETE", "url": "{{baseUrl}}/api/alert-rules/999" } },
+        { "name": "Alarms - List", "request": { "method": "GET", "url": "{{baseUrl}}/api/alarms" } },
+        { "name": "Alarms - Devices Summary", "request": { "method": "GET", "url": "{{baseUrl}}/api/alarms/devices" } },
+        { "name": "Alarms - Generate", "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{}" }, "url": "{{baseUrl}}/api/alarms/generate" } },
+        { "name": "Alarms - Clear", "request": { "method": "DELETE", "url": "{{baseUrl}}/api/alarms/clear" } },
+        { "name": "Maintenance - List", "request": { "method": "GET", "url": "{{baseUrl}}/api/maintenance" } },
+        { "name": "Maintenance - Create", "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"deviceId\": \"TEHRI-TM-01\",\n  \"description\": \"Scheduled visual inspection\"\n}" }, "url": "{{baseUrl}}/api/maintenance" } },
+        { "name": "Tickets / Incidents - List", "request": { "method": "GET", "url": "{{baseUrl}}/api/tickets" } },
+        { "name": "Tickets - Stats", "request": { "method": "GET", "url": "{{baseUrl}}/api/tickets/stats" } },
+        { "name": "Tickets - Get Single", "request": { "method": "GET", "url": "{{baseUrl}}/api/tickets/1" } },
+        { "name": "Tickets - Create", "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"title\": \"Spillway Joint Check\",\n  \"priority\": \"HIGH\",\n  \"deviceId\": \"TEHRI-TM-02\"\n}" }, "url": "{{baseUrl}}/api/tickets" } },
+        { "name": "Tickets - Assign", "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"assignedTo\": \"engineer1\"\n}" }, "url": "{{baseUrl}}/api/tickets/1/assign" } },
+        { "name": "Tickets - Resolve", "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"resolutionNotes\": \"Verified normal.\"\n}" }, "url": "{{baseUrl}}/api/tickets/1/resolve" } }
+      ]
+    },
+    {
+      "name": "7. Reports, Custom Reports & Email Config",
+      "item": [
+        { "name": "Reports - Analytics", "request": { "method": "GET", "url": "{{baseUrl}}/api/reports/analytics" } },
+        { "name": "Reports - Tickets", "request": { "method": "GET", "url": "{{baseUrl}}/api/reports/tickets" } },
+        { "name": "Custom Reports - List", "request": { "method": "GET", "url": "{{baseUrl}}/api/custom-reports" } },
+        { "name": "Custom Reports - Get Single", "request": { "method": "GET", "url": "{{baseUrl}}/api/custom-reports/1" } },
+        { "name": "Custom Reports - Create", "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"name\": \"Daily Dam Safety Report\",\n  \"deviceIds\": [\"TEHRI-TM-01\"]\n}" }, "url": "{{baseUrl}}/api/custom-reports" } },
+        { "name": "Custom Reports - Update", "request": { "method": "PUT", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"name\": \"Daily Dam Safety Report v2\"\n}" }, "url": "{{baseUrl}}/api/custom-reports/1" } },
+        { "name": "Custom Reports - Get Rows", "request": { "method": "GET", "url": "{{baseUrl}}/api/custom-reports/1/rows" } },
+        { "name": "Custom Reports - Collect Now", "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{}" }, "url": "{{baseUrl}}/api/custom-reports/1/collect" } },
+        { "name": "Custom Reports - Delete", "request": { "method": "DELETE", "url": "{{baseUrl}}/api/custom-reports/999" } },
+        { "name": "Backend Notifications - Get Config", "request": { "method": "GET", "url": "{{baseUrl}}/api/notifications/config" } },
+        { "name": "Backend Notifications - Save Config", "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"enabled\": true\n}" }, "url": "{{baseUrl}}/api/notifications/config" } },
+        { "name": "Backend Notifications - Add Recipient", "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"email\": \"damsafety@example.in\"\n}" }, "url": "{{baseUrl}}/api/notifications/recipients" } },
+        { "name": "Backend Notifications - Delete Recipient", "request": { "method": "DELETE", "url": "{{baseUrl}}/api/notifications/recipients/damsafety@example.in" } },
+        { "name": "Backend Notifications - Test Email", "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"email\": \"damsafety@example.in\"\n}" }, "url": "{{baseUrl}}/api/notifications/test-email" } },
+        { "name": "Backend Notifications - Verify SMTP", "request": { "method": "GET", "url": "{{baseUrl}}/api/notifications/verify-smtp" } }
+      ]
+    },
+    {
+      "name": "8. Digital Twins",
+      "item": [
+        { "name": "Digital Twins - List", "request": { "method": "GET", "url": "{{baseUrl}}/api/digital-twins" } },
+        { "name": "Digital Twins - Get Single", "request": { "method": "GET", "url": "{{baseUrl}}/api/digital-twins/1" } },
+        { "name": "Digital Twins - Create", "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"name\": \"Tehri Dam 3D Twin\",\n  \"siteId\": \"SITE-TEHRI-MAIN\"\n}" }, "url": "{{baseUrl}}/api/digital-twins" } },
+        { "name": "Digital Twins - Update", "request": { "method": "PUT", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"name\": \"Tehri Dam 3D Twin Updated\"\n}" }, "url": "{{baseUrl}}/api/digital-twins/1" } },
+        { "name": "Digital Twins - Patch Devices", "request": { "method": "PATCH", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"devices\": []\n}" }, "url": "{{baseUrl}}/api/digital-twins/1/devices" } },
+        { "name": "Digital Twins - Upload GLB", "request": { "method": "POST", "url": "{{baseUrl}}/api/digital-twins/1/glb" } },
+        { "name": "Digital Twins - Delete", "request": { "method": "DELETE", "url": "{{baseUrl}}/api/digital-twins/999" } }
+      ]
+    },
+    {
+      "name": "9. DataNormalization Gateway (:8090)",
+      "item": [
+        { "name": "Normalization Health", "request": { "auth": { "type": "noauth" }, "method": "GET", "url": "{{normUrl}}/health" } },
+        {
+          "name": "Ingest Dynamic Device Payload",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"xTilt\": 0.21,\n  \"yTilt\": -0.05,\n  \"temperature\": 23.8,\n  \"customPressure\": 412.5,\n  \"humidity\": 68.2\n}" },
+            "url": "{{normUrl}}/api/telemetry/ingest/TEHRI-TM-01"
+          }
+        },
+        {
+          "name": "Ingest Datalogger Channel Payload",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"sensors\": [\n    { \"channelCode\": \"CH3\", \"value\": 318.6, \"rawValue\": 2110.2 }\n  ]\n}" },
+            "url": "{{normUrl}}/api/telemetry/ingest/TEHRI-DL-01"
+          }
+        }
+      ]
+    },
+    {
+      "name": "10. Risk Assessment Engine (:8095)",
+      "item": [
+        { "name": "Risk Engine Health", "request": { "auth": { "type": "noauth" }, "method": "GET", "url": "{{riskUrl}}/health" } },
+        {
+          "name": "Evaluate 18-Step Risk Assessment",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"deviceId\": \"TEHRI-TM-01\",\n  \"resultantTilt\": 3.8,\n  \"totalDisplacement\": 28.0,\n  \"temperature\": 24.5,\n  \"normalized\": { \"qualityScore\": 100 }\n}" },
+            "url": "{{riskUrl}}/api/risk/evaluate"
+          }
+        }
+      ]
+    },
+    {
+      "name": "11. Alert Generation Engine (:8096)",
+      "item": [
+        { "name": "Alert Engine Health", "request": { "auth": { "type": "noauth" }, "method": "GET", "url": "{{alertUrl}}/health" } },
+        {
+          "name": "Evaluate 15-Step Alert Pipeline",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"eventType\": \"RISK_ASSESSMENT_DECISION\",\n  \"deviceId\": \"TEHRI-TM-01\",\n  \"riskScore\": 74.8,\n  \"severity\": \"High\",\n  \"decision\": \"ALERT_DISPATCH\",\n  \"recommendedAction\": \"Inspect dam crest.\",\n  \"impact\": { \"siteId\": \"SITE-TEHRI-MAIN\" }\n}" },
+            "url": "{{alertUrl}}/api/alerts/evaluate"
+          }
+        },
+        { "name": "Acknowledge Active Alert", "request": { "auth": { "type": "noauth" }, "method": "POST", "url": "{{alertUrl}}/api/alerts/TEHRI-TM-01/ack" } },
+        { "name": "Resolve Active Alert", "request": { "auth": { "type": "noauth" }, "method": "POST", "url": "{{alertUrl}}/api/alerts/TEHRI-TM-01/resolve" } },
+        { "name": "Get Alert Audit History", "request": { "auth": { "type": "noauth" }, "method": "GET", "url": "{{alertUrl}}/api/alerts/TEHRI-TM-01/audit" } }
+      ]
+    },
+    {
+      "name": "12. Notification Service (:8097)",
+      "item": [
+        { "name": "Notification Service Health & Queue Stats", "request": { "auth": { "type": "noauth" }, "method": "GET", "url": "{{notifUrl}}/health" } },
+        { "name": "List Stored Alerts (TimescaleDB)", "request": { "auth": { "type": "noauth" }, "method": "GET", "url": "{{notifUrl}}/api/notifications/alerts?limit=50" } },
+        {
+          "name": "Create Stored Alert",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"alertId\": \"ALT-MANUAL-01\",\n  \"deviceId\": \"TEHRI-TM-01\",\n  \"severity\": \"High\",\n  \"priority\": \"P2\",\n  \"title\": \"Manual Test Alert\",\n  \"message\": \"Crest tilt threshold exceeded.\"\n}" },
+            "url": "{{notifUrl}}/api/notifications/alerts"
+          }
+        },
+        {
+          "name": "Update Stored Alert State",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"state\": \"ACKNOWLEDGED\",\n  \"operator\": \"engineer1\"\n}" },
+            "url": "{{notifUrl}}/api/notifications/alerts/ALT-MANUAL-01/state"
+          }
+        },
+        { "name": "List Notification Dispatch Logs", "request": { "auth": { "type": "noauth" }, "method": "GET", "url": "{{notifUrl}}/api/notifications/logs?limit=50" } },
+        { "name": "Get Valkey Queue Stats", "request": { "auth": { "type": "noauth" }, "method": "GET", "url": "{{notifUrl}}/api/notifications/queue" } },
+        {
+          "name": "Enqueue Email & SMS Notification",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"deviceId\": \"TEHRI-TM-01\",\n  \"severity\": \"High\",\n  \"priority\": \"P2\",\n  \"title\": \"[P2][High] TEHRI-TM-01 Inspection Required\",\n  \"message\": \"Crest tilt exceeded warning limit.\",\n  \"channels\": [\"email\", \"sms\"]\n}" },
+            "url": "{{notifUrl}}/api/notifications/send"
+          }
+        }
+      ]
+    }
+  ]
+}

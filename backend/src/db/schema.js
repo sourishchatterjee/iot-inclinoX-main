@@ -1,0 +1,233 @@
+import {
+  pgTable,
+  serial,
+  bigserial,
+  integer,
+  bigint,
+  varchar,
+  text,
+  doublePrecision,
+  boolean,
+  timestamp,
+  jsonb,
+} from 'drizzle-orm/pg-core';
+
+export const organizations = pgTable('organizations', {
+  id: serial('id').primaryKey(),
+  name: varchar('name', { length: 255 }).notNull(),
+  code: varchar('code', { length: 255 }),
+  logoUrl: text('logoUrl'),
+  createdAt: timestamp('createdAt').defaultNow(),
+  updatedAt: timestamp('updatedAt').defaultNow(),
+});
+
+export const projects = pgTable('projects', {
+  id: serial('id').primaryKey(),
+  organizationId: integer('organizationId'),
+  name: varchar('name', { length: 255 }).notNull(),
+  code: varchar('code', { length: 255 }).notNull(),
+  location: varchar('location', { length: 255 }),
+  description: text('description'),
+  budget: varchar('budget', { length: 255 }),
+  status: varchar('status', { length: 255 }).default('ACTIVE'),
+  imageUrl: text('imageUrl'),
+  createdAt: timestamp('createdAt').defaultNow(),
+  updatedAt: timestamp('updatedAt').defaultNow(),
+});
+
+export const sites = pgTable('sites', {
+  id: serial('id').primaryKey(),
+  siteId: varchar('siteId', { length: 255 }),
+  code: varchar('code', { length: 255 }),
+  organizationId: integer('organizationId'),
+  projectId: integer('projectId'),
+  name: varchar('name', { length: 255 }).notNull(),
+  latitude: doublePrecision('latitude'),
+  longitude: doublePrecision('longitude'),
+  status: varchar('status', { length: 64 }).default('ACTIVE'),
+  createdAt: timestamp('createdAt').defaultNow(),
+  updatedAt: timestamp('updatedAt').defaultNow(),
+});
+
+export const monitoredZones = pgTable('monitored_zones', {
+  id: serial('id').primaryKey(),
+  code: varchar('code', { length: 255 }),
+  organizationId: integer('organizationId'),
+  projectId: integer('projectId'),
+  siteId: varchar('siteId', { length: 255 }),
+  name: varchar('name', { length: 255 }).notNull(),
+  type: varchar('type', { length: 255 }),
+  assetCategory: varchar('assetCategory', { length: 255 }),
+  hazardType: varchar('hazardType', { length: 255 }),
+  latitude: doublePrecision('latitude'),
+  longitude: doublePrecision('longitude'),
+  polygon: jsonb('polygon'),
+  polygonColor: varchar('polygonColor', { length: 64 }),
+  status: varchar('status', { length: 64 }).default('ACTIVE'),
+  createdAt: timestamp('createdAt').defaultNow(),
+  updatedAt: timestamp('updatedAt').defaultNow(),
+});
+
+export const devices = pgTable('devices', {
+  id: serial('id').primaryKey(),
+  deviceCode: varchar('deviceCode', { length: 255 }),
+  name: varchar('name', { length: 255 }),
+  organizationId: integer('organizationId'),
+  projectId: integer('projectId'),
+  siteId: varchar('siteId', { length: 255 }),
+  structureId: varchar('structureId', { length: 255 }),
+  latitude: doublePrecision('latitude'),
+  longitude: doublePrecision('longitude'),
+  status: varchar('status', { length: 64 }).default('ONLINE'),
+  lastSeen: timestamp('lastSeen'),
+  createdAt: timestamp('createdAt').defaultNow(),
+  updatedAt: timestamp('updatedAt').defaultNow(),
+});
+
+export const telemetryRecords = pgTable('telemetry_records', {
+  id: bigserial('id', { mode: 'number' }).primaryKey(),
+  deviceId: varchar('deviceId', { length: 255 }).notNull(),
+  schemaVersion: integer('schemaVersion').default(2),
+  sampleUptimeMs: bigint('sampleUptimeMs', { mode: 'number' }),
+  timestamp: timestamp('timestamp', { withTimezone: true }).notNull().defaultNow(),
+  motionClassification: varchar('motionClassification', { length: 255 }),
+  alarmActive: boolean('alarmActive').default(false),
+  eventPending: boolean('eventPending').default(false),
+  rawPayload: jsonb('rawPayload'),
+});
+
+export const rawTelemetryData = pgTable('raw_telemetry_data', {
+  id: bigserial('id', { mode: 'number' }),
+  deviceId: varchar('deviceId', { length: 255 }).notNull(),
+  protocol: varchar('protocol', { length: 64 }),
+  instrumentType: varchar('instrumentType', { length: 128 }),
+  subject: varchar('subject', { length: 255 }),
+  rawPayload: jsonb('rawPayload').notNull(),
+  normalizedMeta: jsonb('normalizedMeta'),
+  receivedAt: timestamp('receivedAt', { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const instruments = pgTable('instruments', {
+  id: serial('id').primaryKey(),
+  instrumentCode: varchar('instrumentCode', { length: 64 }),
+  organizationId: integer('organizationId'),
+  projectId: integer('projectId'),
+  siteId: varchar('siteId', { length: 64 }),
+  instrumentType: varchar('instrumentType', { length: 80 }).notNull(),
+  serialNumber: varchar('serialNumber', { length: 120 }),
+  manufacturer: varchar('manufacturer', { length: 120 }),
+  associatedDeviceId: varchar('associatedDeviceId', { length: 64 }),
+  latitude: doublePrecision('latitude'),
+  longitude: doublePrecision('longitude'),
+  thresholds: jsonb('thresholds'),
+  status: varchar('status', { length: 32 }),
+  lastValue: doublePrecision('lastValue'),
+  lastRawValue: doublePrecision('lastRawValue'),
+  lastUnit: varchar('lastUnit', { length: 32 }),
+  lastRawUnit: varchar('lastRawUnit', { length: 32 }),
+  lastReadingAt: timestamp('lastReadingAt', { withTimezone: true }),
+  alarmActive: boolean('alarmActive').default(false),
+});
+
+export const alerts = pgTable('alerts', {
+  id: bigserial('id', { mode: 'number' }),
+  alertId: varchar('alertId', { length: 128 }).notNull(),
+  eventType: varchar('eventType', { length: 64 }).default('ALERT_GENERATED'),
+  deviceId: varchar('deviceId', { length: 255 }).notNull(),
+  groupKey: varchar('groupKey', { length: 255 }),
+  groupSize: integer('groupSize').default(1),
+  severity: varchar('severity', { length: 32 }).notNull(),
+  priority: varchar('priority', { length: 16 }).default('P3'),
+  state: varchar('state', { length: 32 }).notNull().default('OPEN'),
+  riskScore: doublePrecision('riskScore').default(0),
+  title: varchar('title', { length: 255 }).notNull(),
+  message: text('message'),
+  recommendedAction: text('recommendedAction'),
+  evidence: jsonb('evidence'),
+  escalated: boolean('escalated').default(false),
+  deduplicated: boolean('deduplicated').default(false),
+  acknowledgedBy: varchar('acknowledgedBy', { length: 128 }),
+  acknowledgedAt: timestamp('acknowledgedAt', { withTimezone: true }),
+  resolvedAt: timestamp('resolvedAt', { withTimezone: true }),
+  auditHistory: jsonb('auditHistory'),
+  steps: jsonb('steps'),
+  timestamp: timestamp('timestamp', { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const notificationLogs = pgTable('notification_logs', {
+  id: bigserial('id', { mode: 'number' }),
+  alertId: varchar('alertId', { length: 128 }).notNull(),
+  deviceId: varchar('deviceId', { length: 255 }).notNull(),
+  channel: varchar('channel', { length: 32 }).notNull(),
+  recipient: varchar('recipient', { length: 255 }),
+  severity: varchar('severity', { length: 32 }),
+  priority: varchar('priority', { length: 16 }),
+  title: varchar('title', { length: 255 }),
+  message: text('message'),
+  status: varchar('status', { length: 32 }).notNull().default('QUEUED'),
+  providerResponse: jsonb('providerResponse'),
+  errorMessage: text('errorMessage'),
+  timestamp: timestamp('timestamp', { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const sensorReadings = pgTable('sensor_readings', {
+  id: bigserial('id', { mode: 'number' }),
+  deviceId: varchar('deviceId', { length: 255 }).notNull(),
+  instrumentId: varchar('instrumentId', { length: 255 }).notNull(),
+  channelCode: varchar('channelCode', { length: 255 }),
+  sensorType: varchar('sensorType', { length: 255 }),
+  value: doublePrecision('value'),
+  rawValue: doublePrecision('rawValue'),
+  unit: varchar('unit', { length: 64 }),
+  rawUnit: varchar('rawUnit', { length: 64 }),
+  temperature: doublePrecision('temperature'),
+  batteryVoltage: doublePrecision('batteryVoltage'),
+  csq: integer('csq'),
+  alarmActive: boolean('alarmActive').default(false),
+  rawPayload: jsonb('rawPayload'),
+  timestamp: timestamp('timestamp', { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const assetTypes = pgTable('asset_types', {
+  id: serial('id').primaryKey(),
+  type: varchar('type', { length: 255 }).notNull(),
+  assetCategory: varchar('assetCategory', { length: 255 }).notNull(),
+  hazardType: varchar('hazardType', { length: 255 }),
+  color: varchar('color', { length: 64 }).default('#0284c7'),
+  icon: varchar('icon', { length: 64 }).default('Mountain'),
+  description: text('description'),
+  isActive: boolean('isActive').default(true),
+  createdAt: timestamp('createdAt').defaultNow(),
+  updatedAt: timestamp('updatedAt').defaultNow(),
+});
+
+export const sensorTypes = pgTable('sensor_types', {
+  id: serial('id').primaryKey(),
+  type: varchar('type', { length: 255 }).notNull(),
+  parameterName: varchar('parameterName', { length: 255 }).notNull().default('value'),
+  unit: varchar('unit', { length: 64 }).notNull().default('unit'),
+  rawUnit: varchar('rawUnit', { length: 64 }).default('unit'),
+  defaultWarning: doublePrecision('defaultWarning').default(10),
+  defaultCritical: doublePrecision('defaultCritical').default(20),
+  color: varchar('color', { length: 64 }).default('#0284c7'),
+  description: text('description'),
+  isActive: boolean('isActive').default(true),
+  createdAt: timestamp('createdAt').defaultNow(),
+  updatedAt: timestamp('updatedAt').defaultNow(),
+});
+
+export const instrumentTypes = pgTable('instrument_types', {
+  id: serial('id').primaryKey(),
+  type: varchar('type', { length: 255 }).notNull(),
+  label: varchar('label', { length: 255 }).notNull(),
+  icon: varchar('icon', { length: 64 }).default('gauge'),
+  color: varchar('color', { length: 64 }).default('#0ea5e9'),
+  rawUnit: varchar('rawUnit', { length: 64 }).default('Hz'),
+  engUnit: varchar('engUnit', { length: 64 }).default('unit'),
+  compatibleInterfaces: jsonb('compatibleInterfaces').default([]),
+  description: text('description'),
+  isActive: boolean('isActive').default(true),
+  createdAt: timestamp('createdAt').defaultNow(),
+  updatedAt: timestamp('updatedAt').defaultNow(),
+});
+

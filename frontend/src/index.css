@@ -1,0 +1,504 @@
+@import "tailwindcss";
+@import "leaflet/dist/leaflet.css";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-sans: 'Roboto', 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: 'Roboto Mono', 'Consolas', monospace;
+  --color-label: oklch(44.6% 0.043 257.281);
+}
+
+:root {
+  --app-content-color: oklch(44.6% 0.043 257.281);
+  --app-value-color: #000000;
+}
+
+* {
+  font-family: 'Roboto', 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+}
+
+.font-mono, [class*="font-mono"] {
+  font-family: 'Roboto Mono', 'Consolas', monospace !important;
+}
+
+.gis-panel,
+.gis-panel *:not(.font-mono):not([class*="font-mono"]) {
+  font-family: 'Barlow', 'Segoe UI', sans-serif !important;
+}
+
+.twin-modern-ui,
+.twin-modern-ui *:not(.font-mono):not([class*="font-mono"]) {
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif !important;
+  -webkit-font-smoothing: antialiased;
+}
+.twin-sidebar-panel,
+.twin-sidebar-panel *:not(.font-mono):not([class*="font-mono"]) {
+  font-family: 'Plus Jakarta Sans', 'Barlow', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif !important;
+  -webkit-font-smoothing: antialiased;
+}
+.twin-modern-ui .font-mono,
+.twin-modern-ui [class*="font-mono"] {
+  font-family: 'JetBrains Mono', 'Roboto Mono', monospace !important;
+  font-variant-numeric: tabular-nums;
+}
+
+body {
+  margin: 0; 
+  padding: 0;
+  overflow-x: hidden;
+  background-color: #f8fafc;
+  color: oklch(44.6% 0.043 257.281);
+  font-weight: 400;
+  font-family: 'Roboto', 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* Titles: Solid Crisp Black (outside .twin-modern-ui) */
+:where(h1, h2, h3, h4):not([class*="text-white"]):not(.twin-modern-ui *):not(.twin-modern-ui) {
+  color: #000000;
+  font-weight: 600 !important;
+  letter-spacing: -0.01em;
+}
+
+/* All Table Row Values, Headers, and Content (outside .twin-modern-ui) */
+:where(
+  table th,
+  table td,
+  table tr td,
+  table td div,
+  table td span:not([class*="bg-"]):not([class*="text-white"]),
+  table td p,
+  tbody tr td
+):not(.twin-modern-ui *):not(button):not(button *):not([class*="text-white"]):not([class*="text-white"] *) {
+  color: oklch(44.6% 0.043 257.281) !important;
+  font-weight: 500;
+}
+
+:where(table th):not(.twin-modern-ui *):not([class*="text-white"]):not([class*="text-white"] *) {
+  font-weight: 600 !important;
+  color: oklch(44.6% 0.043 257.281) !important;
+}
+
+/* Page Content, Labels, Descriptions (outside .twin-modern-ui) */
+:where(p:not([class*="text-white"]):not([class*="bg-"]), label:not([class*="bg-"]):not([class*="text-white"]), .text-content, .text-slate-400, .text-slate-500, .text-slate-600):not(.twin-modern-ui *):not(.twin-modern-ui) {
+  color: oklch(44.6% 0.043 257.281);
+}
+
+/* Inputs & Form Controls (outside .twin-modern-ui) */
+:where(select, input):not(.twin-modern-ui *) {
+  color: oklch(44.6% 0.043 257.281);
+  border-color: #e2e8f0;
+}
+
+/* Custom Scrollbar */
+::-webkit-scrollbar { width: 5px; height: 5px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
+::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+.dark ::-webkit-scrollbar-thumb { background: #475569; }
+.dark ::-webkit-scrollbar-thumb:hover { background: #64748b; }
+
+/* Dark Mode across all modules including Dashboard & Digital Twin */
+.app-theme-scope.dark {
+  background-color: #0b0c0e;
+  color: #d4d4d8;
+}
+
+.app-theme-scope.dark aside {
+  background-color: #0b0c0e;
+  border-color: #272930;
+  color: #d4d4d8;
+}
+
+.app-theme-scope.dark .bg-white {
+  background-color: #141519;
+}
+
+.app-theme-scope.dark .bg-white\/98,
+.app-theme-scope.dark .bg-white\/96,
+.app-theme-scope.dark .bg-white\/95 {
+  background-color: rgba(20, 21, 25, 0.96);
+}
+
+.app-theme-scope.dark .bg-white\/90,
+.app-theme-scope.dark .bg-white\/85,
+.app-theme-scope.dark .bg-white\/80 {
+  background-color: rgba(20, 21, 25, 0.88);
+}
+
+.app-theme-scope.dark .bg-slate-50,
+.app-theme-scope.dark .bg-slate-50\/90,
+.app-theme-scope.dark .bg-slate-50\/80,
+.app-theme-scope.dark .bg-slate-50\/75,
+.app-theme-scope.dark .bg-slate-50\/70,
+.app-theme-scope.dark .bg-slate-50\/60,
+.app-theme-scope.dark .bg-slate-50\/50,
+.app-theme-scope.dark .bg-slate-50\/40,
+.app-theme-scope.dark .bg-slate-50\/30 {
+  background-color: #191a1f;
+}
+
+.app-theme-scope.dark .bg-slate-100,
+.app-theme-scope.dark .bg-slate-100\/90,
+.app-theme-scope.dark .bg-slate-100\/80,
+.app-theme-scope.dark .bg-slate-100\/70,
+.app-theme-scope.dark .bg-slate-100\/60 {
+  background-color: #22242a;
+}
+
+.app-theme-scope.dark .bg-slate-200,
+.app-theme-scope.dark .bg-slate-200\/80,
+.app-theme-scope.dark .bg-slate-200\/70,
+.app-theme-scope.dark .bg-slate-200\/60 {
+  background-color: #2a2c34;
+}
+
+.app-theme-scope.dark .border-slate-300,
+.app-theme-scope.dark .border-slate-200,
+.app-theme-scope.dark .border-slate-200\/90,
+.app-theme-scope.dark .border-slate-200\/85,
+.app-theme-scope.dark .border-slate-200\/80,
+.app-theme-scope.dark .border-slate-100 {
+  border-color: #272930;
+}
+
+/* Soft tinted surfaces & accents in Dark Mode */
+.app-theme-scope.dark .bg-blue-50,
+.app-theme-scope.dark .bg-blue-50\/80,
+.app-theme-scope.dark .bg-blue-50\/75,
+.app-theme-scope.dark .bg-blue-50\/70,
+.app-theme-scope.dark .bg-blue-50\/60,
+.app-theme-scope.dark .bg-blue-50\/55,
+.app-theme-scope.dark .bg-blue-50\/50,
+.app-theme-scope.dark .bg-blue-50\/40,
+.app-theme-scope.dark .bg-blue-50\/35,
+.app-theme-scope.dark .bg-blue-50\/30 {
+  background-color: rgba(59, 130, 246, 0.11);
+}
+
+.app-theme-scope.dark .bg-blue-100,
+.app-theme-scope.dark .bg-blue-100\/80,
+.app-theme-scope.dark .bg-blue-100\/70,
+.app-theme-scope.dark .bg-blue-100\/60 {
+  background-color: rgba(59, 130, 246, 0.18);
+}
+
+.app-theme-scope.dark .border-blue-100,
+.app-theme-scope.dark .border-blue-100\/80,
+.app-theme-scope.dark .border-blue-200,
+.app-theme-scope.dark .border-blue-200\/80,
+.app-theme-scope.dark .border-blue-200\/75,
+.app-theme-scope.dark .border-blue-200\/70,
+.app-theme-scope.dark .border-blue-200\/60,
+.app-theme-scope.dark .border-blue-200\/50 {
+  border-color: rgba(59, 130, 246, 0.28);
+}
+
+.app-theme-scope.dark .text-blue-600,
+.app-theme-scope.dark .text-blue-700,
+.app-theme-scope.dark .text-blue-800,
+.app-theme-scope.dark .text-blue-900 {
+  color: #93c5fd;
+}
+
+.app-theme-scope.dark .bg-sky-50,
+.app-theme-scope.dark .bg-sky-50\/60,
+.app-theme-scope.dark .bg-sky-50\/40,
+.app-theme-scope.dark .bg-sky-50\/35,
+.app-theme-scope.dark .bg-sky-50\/30,
+.app-theme-scope.dark .bg-sky-100 {
+  background-color: rgba(14, 165, 233, 0.12);
+}
+
+.app-theme-scope.dark .border-sky-100,
+.app-theme-scope.dark .border-sky-200,
+.app-theme-scope.dark .border-sky-200\/80 {
+  border-color: rgba(56, 189, 248, 0.28);
+}
+
+.app-theme-scope.dark .text-sky-600,
+.app-theme-scope.dark .text-sky-700,
+.app-theme-scope.dark .text-sky-800,
+.app-theme-scope.dark .text-sky-900 {
+  color: #7dd3fc;
+}
+
+.app-theme-scope.dark .bg-emerald-50,
+.app-theme-scope.dark .bg-emerald-50\/70,
+.app-theme-scope.dark .bg-emerald-50\/60,
+.app-theme-scope.dark .bg-emerald-50\/50,
+.app-theme-scope.dark .bg-emerald-50\/35,
+.app-theme-scope.dark .bg-emerald-100,
+.app-theme-scope.dark .bg-emerald-200 {
+  background-color: rgba(16, 185, 129, 0.12);
+}
+
+.app-theme-scope.dark .border-emerald-100,
+.app-theme-scope.dark .border-emerald-200,
+.app-theme-scope.dark .border-emerald-200\/80 {
+  border-color: rgba(52, 211, 153, 0.26);
+}
+
+.app-theme-scope.dark .text-emerald-600,
+.app-theme-scope.dark .text-emerald-700,
+.app-theme-scope.dark .text-emerald-800,
+.app-theme-scope.dark .text-emerald-900 {
+  color: #6ee7b7;
+}
+
+/* Muted red/rose action buttons & alert badges in Dark Mode */
+.app-theme-scope.dark .bg-red-50,
+.app-theme-scope.dark .bg-red-50\/50,
+.app-theme-scope.dark .bg-rose-50,
+.app-theme-scope.dark .bg-rose-50\/70,
+.app-theme-scope.dark .bg-rose-50\/50 {
+  background-color: rgba(239, 68, 68, 0.08);
+}
+
+.app-theme-scope.dark .bg-red-100,
+.app-theme-scope.dark .bg-rose-100 {
+  background-color: rgba(239, 68, 68, 0.14);
+}
+
+.app-theme-scope.dark .border-red-100,
+.app-theme-scope.dark .border-red-200,
+.app-theme-scope.dark .border-red-200\/80,
+.app-theme-scope.dark .border-rose-100,
+.app-theme-scope.dark .border-rose-200,
+.app-theme-scope.dark .border-rose-200\/80 {
+  border-color: rgba(248, 113, 113, 0.22);
+}
+
+.app-theme-scope.dark .text-red-500,
+.app-theme-scope.dark .text-red-600,
+.app-theme-scope.dark .text-red-700,
+.app-theme-scope.dark .text-red-800,
+.app-theme-scope.dark .text-red-900,
+.app-theme-scope.dark .text-rose-600,
+.app-theme-scope.dark .text-rose-700,
+.app-theme-scope.dark .text-rose-800 {
+  color: #e07a7a;
+}
+
+.app-theme-scope.dark .bg-amber-50,
+.app-theme-scope.dark .bg-amber-50\/50,
+.app-theme-scope.dark .bg-amber-50\/40,
+.app-theme-scope.dark .bg-amber-100 {
+  background-color: rgba(245, 158, 11, 0.12);
+}
+
+.app-theme-scope.dark .border-amber-100,
+.app-theme-scope.dark .border-amber-200,
+.app-theme-scope.dark .border-amber-200\/90,
+.app-theme-scope.dark .border-amber-200\/80 {
+  border-color: rgba(251, 191, 36, 0.26);
+}
+
+.app-theme-scope.dark .text-amber-600,
+.app-theme-scope.dark .text-amber-700,
+.app-theme-scope.dark .text-amber-800,
+.app-theme-scope.dark .text-amber-900 {
+  color: #fcd34d;
+}
+
+.app-theme-scope.dark .bg-indigo-50,
+.app-theme-scope.dark .bg-indigo-50\/50,
+.app-theme-scope.dark .bg-indigo-50\/40,
+.app-theme-scope.dark .bg-indigo-100 {
+  background-color: rgba(99, 102, 241, 0.12);
+}
+
+.app-theme-scope.dark .text-indigo-700,
+.app-theme-scope.dark .text-indigo-800 {
+  color: #a5b4fc;
+}
+
+/* Prevent bright light flashes on hover in Dark Mode */
+.app-theme-scope.dark .hover\:bg-white:hover,
+.app-theme-scope.dark .hover\:bg-slate-50:hover,
+.app-theme-scope.dark .hover\:bg-slate-100:hover,
+.app-theme-scope.dark .hover\:bg-slate-100\/70:hover {
+  background-color: #272930;
+}
+
+.app-theme-scope.dark .hover\:bg-blue-50:hover,
+.app-theme-scope.dark .hover\:bg-blue-50\/40:hover,
+.app-theme-scope.dark .hover\:bg-blue-50\/60:hover,
+.app-theme-scope.dark .hover\:bg-blue-100:hover {
+  background-color: rgba(59, 130, 246, 0.18);
+}
+
+.app-theme-scope.dark .hover\:bg-red-50:hover,
+.app-theme-scope.dark .hover\:bg-red-100:hover {
+  background-color: rgba(239, 68, 68, 0.16);
+}
+
+.app-theme-scope.dark .hover\:border-red-300:hover {
+  border-color: rgba(248, 113, 113, 0.35);
+}
+
+.app-theme-scope.dark .hover\:text-red-700:hover {
+  color: #f49797;
+}
+
+.app-theme-scope.dark .hover\:bg-emerald-50:hover,
+.app-theme-scope.dark .hover\:bg-emerald-100:hover {
+  background-color: rgba(16, 185, 129, 0.2);
+}
+
+.app-theme-scope.dark .divide-slate-100 > :not(:last-child),
+.app-theme-scope.dark .divide-slate-200 > :not(:last-child) {
+  border-color: #272930;
+}
+
+.app-theme-scope.dark .text-slate-950,
+.app-theme-scope.dark .text-slate-900,
+.app-theme-scope.dark .text-black,
+.app-theme-scope.dark :where(h1, h2, h3, h4) {
+  color: #f4f4f5 !important;
+}
+
+.app-theme-scope.dark .text-slate-800,
+.app-theme-scope.dark .text-slate-700 {
+  color: #e4e4e7;
+}
+
+.app-theme-scope.dark .text-slate-600 {
+  color: #d4d4d8;
+}
+
+.app-theme-scope.dark .text-slate-500,
+.app-theme-scope.dark .text-slate-400 {
+  color: #a1a1aa;
+}
+
+.app-theme-scope.dark :where(input, select, textarea) {
+  background-color: #141519;
+  color: #e4e4e7;
+  border-color: #272930;
+}
+
+.app-theme-scope.dark :where(input, select, textarea)::placeholder {
+  color: #71717a;
+}
+
+.app-theme-scope.dark table thead tr,
+.app-theme-scope.dark table thead tr[class*="bg-"] {
+  background-color: #191a1f !important;
+}
+
+.app-theme-scope.dark table th {
+  color: #a1a1aa !important;
+  border-color: #272930;
+}
+
+.app-theme-scope.dark table td,
+.app-theme-scope.dark table td div,
+.app-theme-scope.dark table td span:not([class*="bg-"]),
+.app-theme-scope.dark table td p {
+  color: #d4d4d8 !important;
+  border-color: #23252b;
+}
+
+.app-theme-scope.dark table tbody tr:hover {
+  background-color: rgba(39, 41, 48, 0.55);
+}
+
+/* Recharts tooltip override */
+.recharts-default-tooltip {
+  border-radius: 10px !important;
+  font-size: 11px !important;
+  box-shadow: 0 4px 12px rgba(0,0,0,0.06) !important;
+  font-family: 'Roboto Mono', monospace !important;
+  color: oklch(44.6% 0.043 257.281) !important;
+}
+
+.app-theme-scope.dark .recharts-default-tooltip {
+  background-color: #141519 !important;
+  border-color: #272930 !important;
+  color: #e4e4e7 !important;
+}
+
+.app-theme-scope.dark .recharts-tooltip-item {
+  color: #e4e4e7 !important;
+}
+
+/* Custom Leaflet & MapLibre Map Container & Popups */
+.leaflet-container {
+  font-family: 'Roboto', 'Segoe UI', sans-serif !important;
+  width: 100%;
+  height: 100%;
+  border-radius: 0.75rem;
+  z-index: 10;
+}
+
+.leaflet-popup-content-wrapper {
+  padding: 0 !important;
+  border-radius: 14px !important;
+  overflow: hidden;
+  box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.15), 0 8px 10px -6px rgba(0, 0, 0, 0.1) !important;
+  border: 1px solid #e2e8f0;
+}
+
+.leaflet-popup-content {
+  margin: 0 !important;
+  line-height: 1.4 !important;
+}
+
+.leaflet-popup-tip {
+  background: white !important;
+}
+
+.app-theme-scope.dark .leaflet-popup-content-wrapper,
+.app-theme-scope.dark .maplibregl-popup-content {
+  background-color: #141519 !important;
+  border-color: #272930 !important;
+  color: #e4e4e7 !important;
+}
+
+.app-theme-scope.dark .leaflet-popup-tip {
+  background: #141519 !important;
+}
+
+.app-theme-scope.dark .maplibregl-popup-anchor-bottom .maplibregl-popup-tip {
+  border-top-color: #141519 !important;
+}
+
+.app-theme-scope.dark .maplibregl-popup-anchor-top .maplibregl-popup-tip {
+  border-bottom-color: #141519 !important;
+}
+
+.app-theme-scope.dark .maplibregl-popup-anchor-left .maplibregl-popup-tip {
+  border-right-color: #141519 !important;
+}
+
+.app-theme-scope.dark .maplibregl-popup-anchor-right .maplibregl-popup-tip {
+  border-left-color: #141519 !important;
+}
+
+.map-popup-title {
+  color: #0f172a;
+}
+
+.map-popup-meta {
+  color: #64748b;
+}
+
+.app-theme-scope.dark .map-popup-title {
+  color: #f4f4f5 !important;
+}
+
+.app-theme-scope.dark .map-popup-meta {
+  color: #a1a1aa !important;
+}
+
+.app-theme-scope.dark .maplibregl-popup-close-button {
+  color: #a1a1aa !important;
+}
+
+.custom-map-pin {
+  background: transparent;
+  border: none;
+}
+

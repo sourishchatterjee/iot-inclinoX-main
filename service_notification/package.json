@@ -1,0 +1,22 @@
+{
+  "name": "tiltmeter-service-notification",
+  "version": "1.0.0",
+  "description": "Fastify MVC Notification & Alert Persistence Microservice (NATS -> TimescaleDB + Valkey Email/SMS Queue)",
+  "main": "src/server.js",
+  "type": "module",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js"
+  },
+  "dependencies": {
+    "@fastify/cors": "^9.0.1",
+    "dotenv": "^16.4.5",
+    "drizzle-orm": "^0.45.4",
+    "fastify": "^4.26.2",
+    "ioredis": "^5.4.1",
+    "nats": "^2.29.3",
+    "nodemailer": "^6.9.16",
+    "pg": "^8.11.3"
+  }
+}
+

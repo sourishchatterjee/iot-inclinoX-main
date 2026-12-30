@@ -1,0 +1,83 @@
+import {
+  pgTable,
+  bigserial,
+  bigint,
+  integer,
+  varchar,
+  doublePrecision,
+  boolean,
+  timestamp,
+  jsonb,
+} from 'drizzle-orm/pg-core';
+
+export const devices = pgTable('devices', {
+  id: varchar('id', { length: 255 }).primaryKey(),
+  battery: varchar('battery', { length: 255 }),
+  signalStrength: varchar('signalStrength', { length: 255 }),
+  temperature: doublePrecision('temperature'),
+  structureType: varchar('structureType', { length: 255 }),
+  alarmActive: boolean('alarmActive').default(false),
+  motionClassification: varchar('motionClassification', { length: 255 }),
+  lastSeen: timestamp('lastSeen', { withTimezone: true }),
+  updatedAt: timestamp('updatedAt', { withTimezone: true }).defaultNow(),
+});
+
+export const telemetryRecords = pgTable('telemetry_records', {
+  id: bigserial('id', { mode: 'number' }).primaryKey(),
+  deviceId: varchar('deviceId', { length: 255 }).notNull(),
+  schemaVersion: integer('schemaVersion').default(2),
+  sampleUptimeMs: bigint('sampleUptimeMs', { mode: 'number' }),
+  timestamp: timestamp('timestamp', { withTimezone: true }).notNull().defaultNow(),
+  xTilt: doublePrecision('xTilt'),
+  yTilt: doublePrecision('yTilt'),
+  zTilt: doublePrecision('zTilt'),
+  yaw: doublePrecision('yaw'),
+  resultantTilt: doublePrecision('resultantTilt'),
+  xDisplacement: doublePrecision('xDisplacement'),
+  yDisplacement: doublePrecision('yDisplacement'),
+  zDisplacement: doublePrecision('zDisplacement'),
+  totalDisplacement: doublePrecision('totalDisplacement'),
+  temperature: doublePrecision('temperature'),
+  batteryVoltage: doublePrecision('batteryVoltage'),
+  csq: integer('csq'),
+  tilt: jsonb('tilt'),
+  displacement: jsonb('displacement'),
+  environment: jsonb('environment'),
+  power: jsonb('power'),
+  network: jsonb('network'),
+  motionClassification: varchar('motionClassification', { length: 255 }).default('STABLE'),
+  alarmActive: boolean('alarmActive').default(false),
+  rawPayload: jsonb('rawPayload'),
+});
+
+export const rawTelemetryData = pgTable('raw_telemetry_data', {
+  id: bigserial('id', { mode: 'number' }),
+  deviceId: varchar('deviceId', { length: 255 }).notNull(),
+  ingestProtocol: varchar('ingestProtocol', { length: 64 }),
+  sensorCategory: varchar('sensorCategory', { length: 128 }),
+  qualityScore: doublePrecision('qualityScore'),
+  severity: varchar('severity', { length: 32 }),
+  rawPayload: jsonb('rawPayload').notNull(),
+  normalizedMeta: jsonb('normalizedMeta'),
+  receivedAt: timestamp('receivedAt', { withTimezone: true }).notNull().defaultNow(),
+  timestamp: timestamp('timestamp', { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const sensorReadings = pgTable('sensor_readings', {
+  id: bigserial('id', { mode: 'number' }),
+  deviceId: varchar('deviceId', { length: 255 }).notNull(),
+  instrumentId: varchar('instrumentId', { length: 255 }).notNull(),
+  channelCode: varchar('channelCode', { length: 255 }),
+  sensorType: varchar('sensorType', { length: 255 }),
+  value: doublePrecision('value'),
+  rawValue: doublePrecision('rawValue'),
+  unit: varchar('unit', { length: 64 }),
+  rawUnit: varchar('rawUnit', { length: 64 }),
+  temperature: doublePrecision('temperature'),
+  batteryVoltage: doublePrecision('batteryVoltage'),
+  csq: integer('csq'),
+  alarmActive: boolean('alarmActive').default(false),
+  rawPayload: jsonb('rawPayload'),
+  timestamp: timestamp('timestamp', { withTimezone: true }).notNull().defaultNow(),
+});
+

@@ -1,0 +1,227 @@
+name: iot_inclinox
+
+services:
+  # 1. TimescaleDB (PostgreSQL 16 + TimescaleDB) for Relational & Time-Series Telemetry
+  postgres:
+    image: timescale/timescaledb:latest-pg16
+    container_name: iot_inclinox_postgres
+    restart: always
+    command: postgres -c shared_preload_libraries=timescaledb
+    environment:
+      POSTGRES_DB: iot_inclinoX_db
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgrespassword
+    ports:
+      - "5534:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d iot_inclinoX_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # 1b. NATS Message Broker (stor_data telemetry subscriber)
+  nats:
+    image: nats:2-alpine
+    container_name: iot_inclinox_nats
+    restart: always
+    command: ["-m", "8222"]
+    ports:
+      - "4323:4222"
+      - "8323:8222"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8222/healthz >/dev/null 2>&1 || exit 1"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # 1b-2. Valkey (Redis-compatible) Metadata Cache (Devices, Sensors, Gateways)
+  valkey:
+    image: valkey/valkey:8-alpine
+    container_name: iot_inclinox_valkey
+    restart: always
+    command: valkey-server --appendonly yes
+    ports:
+      - "6480:6379"
+    volumes:
+      - valkey_data:/data
+    healthcheck:
+      test: ["CMD", "valkey-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # 1c. Go DataNormalization & Multi-Protocol Gateway (HTTP/HTTPS, MQTT, TCP IPv4/IPv6, UDP IPv4/IPv6 + Valkey -> NATS)
+  data_normalization:
+    build:
+      context: ./service_data_normalization
+      dockerfile: Dockerfile
+    container_name: iot_inclinox_data_normalization
+    restart: always
+    ports:
+      - "8191:8090"
+      - "8544:8443"
+      - "1984:1883"
+      - "7103:7001"
+      - "7104:7002/udp"
+    environment:
+      NATS_URL: nats://nats:4222
+      NATS_SUBJECT: stor_data
+      VALKEY_URL: redis://valkey:6379
+      STREAM_HTTP_PORT: 8090
+      STREAM_HTTPS_PORT: 8443
+      STREAM_MQTT_PORT: 1883
+      STREAM_TCP_PORT: 7001
+      STREAM_UDP_PORT: 7002
+    depends_on:
+      nats:
+        condition: service_healthy
+      valkey:
+        condition: service_healthy
+
+  # 1d. Standalone stor_data NATS -> TimescaleDB Microservice
+  stor_data:
+    build:
+      context: ./service_stor_data
+      dockerfile: Dockerfile
+    container_name: iot_inclinox_stor_data
+    restart: always
+    environment:
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_NAME: iot_inclinoX_db
+      DB_USER: postgres
+      DB_PASSWORD: postgrespassword
+      NATS_URL: nats://nats:4222
+      NATS_SUBJECT: stor_data
+      VALKEY_URL: redis://valkey:6379
+    depends_on:
+      postgres:
+        condition: service_healthy
+      nats:
+        condition: service_healthy
+      valkey:
+        condition: service_healthy
+
+  # 1e. Go Risk Assessment Engine (17-step pipeline: NATS Normalized Telemetry -> NATS Risk Alerts)
+  risk_assessment_engine:
+    build:
+      context: ./service_risk_assessment_engine
+      dockerfile: Dockerfile
+    container_name: iot_inclinox_risk_engine
+    restart: always
+    ports:
+      - "8295:8095"
+    environment:
+      NATS_URL: nats://nats:4222
+      NATS_INPUT_SUBJECT: stor_data.>
+      NATS_ALERT_SUBJECT: risk.assessed
+      VALKEY_URL: redis://valkey:6379
+      RISK_HTTP_PORT: 8095
+      PUBLISH_NORMAL_EVENTS: "true"
+    depends_on:
+      nats:
+        condition: service_healthy
+      valkey:
+        condition: service_healthy
+
+  # 1f. Go Alert Generation Engine (15-step pipeline: NATS Assessed Risk -> NATS Alerts & Notifications)
+  alert_generation_engine:
+    build:
+      context: ./service_alert_generation_engine
+      dockerfile: Dockerfile
+    container_name: iot_inclinox_alert_engine
+    restart: always
+    ports:
+      - "8296:8096"
+    environment:
+      NATS_URL: nats://nats:4222
+      NATS_INPUT_SUBJECT: risk.assessed.>
+      NATS_ALERT_SUBJECT: alerts.generated
+      NATS_NOTIFY_SUBJECT: alerts.notifications
+      VALKEY_URL: redis://valkey:6379
+      ALERT_HTTP_PORT: 8096
+      ALERT_DEDUP_SECONDS: 60
+    depends_on:
+      nats:
+        condition: service_healthy
+      valkey:
+        condition: service_healthy
+      risk_assessment_engine:
+        condition: service_started
+
+  # 1g. Fastify MVC Notification & Alert Storage Microservice (NATS -> TimescaleDB + Valkey Email/SMS Queue)
+  notification_service:
+    build:
+      context: ./service_notification
+      dockerfile: Dockerfile
+    container_name: iot_inclinox_notification
+    restart: always
+    ports:
+      - "8297:8097"
+    environment:
+      PORT: 8097
+      HOST: 0.0.0.0
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_NAME: iot_inclinoX_db
+      DB_USER: postgres
+      DB_PASSWORD: postgrespassword
+      NATS_URL: nats://nats:4222
+      NATS_ALERT_SUBJECT: alerts.generated.>
+      NATS_NOTIFY_SUBJECT: alerts.notifications.>
+      VALKEY_URL: redis://valkey:6379
+    depends_on:
+      postgres:
+        condition: service_healthy
+      nats:
+        condition: service_healthy
+      valkey:
+        condition: service_healthy
+      alert_generation_engine:
+        condition: service_started
+
+  # 2. Fastify MVC Backend API + WebSocket Server
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: iot_inclinox_backend
+    restart: always
+    ports:
+      - "5102:5001"
+    environment:
+      PORT: 5001
+      HOST: 0.0.0.0
+      JWT_SECRET: super_secret_jwt_key_iot_inclinox_prod_2026
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_NAME: iot_inclinoX_db
+      DB_USER: postgres
+      DB_PASSWORD: postgrespassword
+      VALKEY_URL: redis://valkey:6379
+    depends_on:
+      postgres:
+        condition: service_healthy
+      valkey:
+        condition: service_healthy
+
+  # 5. React Frontend Application
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        VITE_API_BASE_URL: ${VITE_API_BASE_URL:-/api}
+        VITE_WS_URL: ${VITE_WS_URL:-}
+    container_name: iot_inclinox_frontend
+    restart: always
+    ports:
+      - "8181:80"
+    depends_on:
+      - backend
+
+volumes:
+  pgdata:
+  valkey_data:

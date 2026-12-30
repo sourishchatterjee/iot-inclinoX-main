@@ -1,0 +1,19 @@
+{
+  "name": "inclinometer-dam-seed",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Indian Dam Structural & Geotechnical Monitoring Seed Runner",
+  "scripts": {
+    "seed": "node seed.js",
+    "seed:land": "node landDisplacementSeed.js",
+    "simulate": "node simulator.js",
+    "simulate:once": "node simulator.js --once",
+    "simulate:land": "node landDisplacementSimulator.js",
+    "simulate:land:once": "node landDisplacementSimulator.js --once"
+  },
+  "dependencies": {
+    "dotenv": "^16.4.5",
+    "pg": "^8.11.3"
+  }
+}
+

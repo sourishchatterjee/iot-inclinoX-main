@@ -1,0 +1,112 @@
+{
+  "info": {
+    "_postman_id": "a7d3e920-61e4-4abd-b1aa-57573b72e6a7",
+    "name": "Inclinometer & Dam Monitoring - Dynamic Telemetry API",
+    "description": "Config-driven Telemetry Query API supporting singleDP (latest data point) and seriesDP (interval-bucketed time-series) with lastDP, min, max, avg, sum, count, and all operators across multiple devices and sensors.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:5001", "type": "string" },
+    { "key": "token", "value": "", "type": "string" }
+  ],
+  "auth": {
+    "type": "bearer",
+    "bearer": [{ "key": "token", "value": "{{token}}", "type": "string" }]
+  },
+  "item": [
+    {
+      "name": "1. Auth - Login (Auto-sets {{token}})",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const json = pm.response.json();",
+              "const tok = json.accessToken || json.token || (json.data && json.data.accessToken);",
+              "if (tok) { pm.collectionVariables.set('token', tok); }"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "auth": { "type": "noauth" },
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"username\": \"superadmin\",\n  \"password\": \"superadmin123\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/auth/login",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "auth", "login"]
+        }
+      }
+    },
+    {
+      "name": "2. Discover Dynamic Parameters (Devices & Sensors)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/telemetry/parameters?deviceIds=TEHRI-TM-01,TEHRI-INC-01&sensorIds=TEHRI-PZ-01,TEHRI-WLS-01,TEHRI-SG-01",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "telemetry", "parameters"],
+          "query": [
+            { "key": "deviceIds", "value": "TEHRI-TM-01,TEHRI-INC-01" },
+            { "key": "sensorIds", "value": "TEHRI-PZ-01,TEHRI-WLS-01,TEHRI-SG-01" }
+          ]
+        }
+      }
+    },
+    {
+      "name": "3. singleDP - Latest Data Point (Multi-Device + Multi-Sensor)",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"config\": [\n    {\n      \"label\": \"Crest X-Tilt\",\n      \"devID\": \"TEHRI-TM-01\",\n      \"sensorId\": \"xTilt\",\n      \"operator\": \"lastDP\",\n      \"precision\": 3\n    },\n    {\n      \"label\": \"Crest Temperature\",\n      \"devID\": \"TEHRI-TM-01\",\n      \"sensorId\": \"temperature\",\n      \"operator\": \"lastDP\",\n      \"color\": \"#0e7715\",\n      \"precision\": 2\n    },\n    {\n      \"label\": \"Pore Water Pressure\",\n      \"devID\": \"TEHRI-DL-01\",\n      \"sensorId\": \"TEHRI-PZ-01\",\n      \"operator\": \"lastDP\",\n      \"color\": \"#2563eb\",\n      \"precision\": 2\n    }\n  ],\n  \"startTime\": 1732608000000,\n  \"endTime\": 1798761599000,\n  \"timeZone\": \"Asia/Kolkata\",\n  \"interval\": \"5m\",\n  \"type\": \"singleDP\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/telemetry/query",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "telemetry", "query"]
+        }
+      }
+    },
+    {
+      "name": "4. seriesDP - Time Series (1h Interval, lastDP / avg / min / max)",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"config\": [\n    {\n      \"label\": \"Crest X-Tilt\",\n      \"devID\": \"TEHRI-TM-01\",\n      \"sensorId\": \"xTilt\",\n      \"operator\": \"avg\",\n      \"precision\": 4\n    },\n    {\n      \"label\": \"Crest Temperature\",\n      \"devID\": \"TEHRI-TM-01\",\n      \"sensorId\": \"temperature\",\n      \"operator\": \"max\",\n      \"color\": \"#ef4444\",\n      \"precision\": 2\n    },\n    {\n      \"label\": \"Core Piezometer\",\n      \"devID\": \"TEHRI-DL-01\",\n      \"sensorId\": \"TEHRI-PZ-01\",\n      \"operator\": \"lastDP\",\n      \"color\": \"#0e7715\",\n      \"precision\": 2\n    },\n    {\n      \"label\": \"Reservoir Water Level\",\n      \"devID\": \"TEHRI-DL-01\",\n      \"sensorId\": \"TEHRI-WLS-01\",\n      \"operator\": \"min\",\n      \"precision\": 2\n    }\n  ],\n  \"startTime\": 1797206400000,\n  \"endTime\": 1797379199000,\n  \"timeZone\": \"Asia/Kolkata\",\n  \"interval\": \"1h\",\n  \"type\": \"seriesDP\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/telemetry/query",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "telemetry", "query"]
+        }
+      }
+    },
+    {
+      "name": "5. seriesDP - ALL Stats (min, max, avg, last, count per interval)",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"config\": [\n    {\n      \"label\": \"Crest X-Tilt All Stats\",\n      \"devID\": \"TEHRI-TM-01\",\n      \"sensorId\": \"xTilt\",\n      \"operator\": \"all\",\n      \"precision\": 4\n    },\n    {\n      \"label\": \"Pore Pressure All Stats\",\n      \"devID\": \"TEHRI-DL-01\",\n      \"sensorId\": \"TEHRI-PZ-01\",\n      \"operator\": \"all\",\n      \"precision\": 2\n    }\n  ],\n  \"startTime\": 1797206400000,\n  \"endTime\": 1797379199000,\n  \"timeZone\": \"Asia/Kolkata\",\n  \"interval\": \"6h\",\n  \"type\": \"seriesDP\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/telemetry/query",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "telemetry", "query"]
+        }
+      }
+    }
+  ]
+}
